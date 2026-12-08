@@ -1,0 +1,137 @@
+services:
+  servicesaas-postgres:
+    image: postgres:16-alpine
+    container_name: servicesaas-postgres
+    restart: unless-stopped
+    ports:
+      - "5535:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-servicesaas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-servicesaas123}
+      POSTGRES_DB: ${POSTGRES_DB:-servicesaas_db}
+    volumes:
+      - servicesaas_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-servicesaas} -d ${POSTGRES_DB:-servicesaas_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - servicesaas-network
+
+  servicesaas-redis:
+    image: redis:7-alpine
+    container_name: servicesaas-redis
+    restart: unless-stopped
+    ports:
+      - "6482:6379"
+    volumes:
+      - servicesaas_redis_data:/data
+    command: redis-server --appendonly yes
+    networks:
+      - servicesaas-network
+
+  servicesaas-minio:
+    image: minio/minio:latest
+    container_name: servicesaas-minio
+    restart: unless-stopped
+    ports:
+      - "9102:9000"
+      - "9103:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-servicesaas}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-servicesaas123}
+    volumes:
+      - servicesaas_minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - servicesaas-network
+
+  servicesaas-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: servicesaas-backend
+    restart: unless-stopped
+    ports:
+      - "8015:8000"
+    environment:
+      - APP_NAME=${APP_NAME:-ServiceSAAS}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-servicesaas}:${POSTGRES_PASSWORD:-servicesaas123}@servicesaas-postgres:5432/${POSTGRES_DB:-servicesaas_db}
+      - REDIS_URL=redis://servicesaas-redis:6379
+      - MINIO_ENDPOINT=servicesaas-minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-servicesaas}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-servicesaas123}
+      - MINIO_BUCKET=${MINIO_BUCKET:-servicesaas-files}
+      - MINIO_SECURE=false
+      - SECRET_KEY=${SECRET_KEY:-servicesaas-dev-secret-key-change-in-production}
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://localhost:3015}
+      - WHATSAPP_MOCK_MODE=${WHATSAPP_MOCK_MODE:-true}
+      - AUTO_SEED_DEMO=${AUTO_SEED_DEMO:-true}
+    depends_on:
+      servicesaas-postgres:
+        condition: service_healthy
+      servicesaas-redis:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - servicesaas_uploads:/app/uploads
+    networks:
+      - servicesaas-network
+
+  servicesaas-worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: servicesaas-worker
+    restart: unless-stopped
+    command: ["python", "run_worker.py"]
+    environment:
+      - APP_NAME=${APP_NAME:-ServiceSAAS}
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-servicesaas}:${POSTGRES_PASSWORD:-servicesaas123}@servicesaas-postgres:5432/${POSTGRES_DB:-servicesaas_db}
+      - REDIS_URL=redis://servicesaas-redis:6379
+      - MINIO_ENDPOINT=servicesaas-minio:9000
+      - MINIO_ACCESS_KEY=${MINIO_ROOT_USER:-servicesaas}
+      - MINIO_SECRET_KEY=${MINIO_ROOT_PASSWORD:-servicesaas123}
+      - MINIO_BUCKET=${MINIO_BUCKET:-servicesaas-files}
+      - MINIO_SECURE=false
+      - SECRET_KEY=${SECRET_KEY:-servicesaas-dev-secret-key-change-in-production}
+      - PUBLIC_APP_URL=${PUBLIC_APP_URL:-http://localhost:3015}
+      - WHATSAPP_MOCK_MODE=${WHATSAPP_MOCK_MODE:-true}
+    depends_on:
+      servicesaas-postgres:
+        condition: service_healthy
+      servicesaas-redis:
+        condition: service_started
+    volumes:
+      - ./backend:/app
+      - servicesaas_uploads:/app/uploads
+    networks:
+      - servicesaas-network
+
+  servicesaas-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-http://localhost:8015}
+    container_name: servicesaas-frontend
+    restart: unless-stopped
+    ports:
+      - "3015:3000"
+    environment:
+      - NEXT_PUBLIC_API_BASE=${NEXT_PUBLIC_API_BASE:-http://localhost:8015}
+    depends_on:
+      - servicesaas-backend
+    networks:
+      - servicesaas-network
+
+volumes:
+  servicesaas_postgres_data:
+  servicesaas_redis_data:
+  servicesaas_minio_data:
+  servicesaas_uploads:
+
+networks:
+  servicesaas-network:
+    driver: bridge

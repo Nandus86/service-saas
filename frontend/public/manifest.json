@@ -1,0 +1,16 @@
+{
+  "name": "ServiceSAAS — Obra & Ponto",
+  "short_name": "ServiceSAAS",
+  "description": "Gestão de trabalhadores da construção civil, vagas via WhatsApp e ponto por GPS.",
+  "start_url": "/worker",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#d97706",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
