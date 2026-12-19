@@ -219,3 +219,14 @@ export interface WhatsAppInstance {
   is_default: boolean;
   created_at: string;
 }
+
+export interface Review {
+  id: string;
+  assignment_id: string;
+  worker_id: string;
+  reviewer_role: string;
+  rating: number;
+  punctuality_rating: number;
+  comment: string | null;
+  created_at: string;
+}

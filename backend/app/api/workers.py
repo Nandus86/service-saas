@@ -74,8 +74,9 @@ async def update_my_worker_profile(
 
 @router.get("", response_model=list[WorkerResponse])
 async def list_workers(
-    scope: str = Query(default="all", pattern="^(team|marketplace|all)$"),
+    scope: str = Query(default="all", pattern="^(team|marketplace|all|blocked)$"),
     specialty: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
     tenant_id: UUID = Depends(get_required_tenant_id),
     _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER, UserRole.SUPERVISOR)),
     db: AsyncSession = Depends(get_db),
@@ -88,23 +89,24 @@ async def list_workers(
 
     results: list[WorkerResponse] = []
     spec_filter = specialty.strip().upper() if specialty else None
+    search_filter = search.strip().lower() if search else None
 
     for w in workers:
         link = links_by_worker.get(w.id)
-        is_team = link is not None and link.status != TenantWorkerStatus.BLOCKED
+        is_blocked = link is not None and link.status == TenantWorkerStatus.BLOCKED
+        is_team = link is not None and not is_blocked
 
-        if scope == "team" and not is_team:
-            continue
+        if scope == "blocked":
+            if not is_blocked:
+                continue
+        elif scope == "team":
+            if not is_team:
+                continue
         elif scope == "marketplace":
-            # Only public marketplace workers not already in team & not blocked
-            if link is not None and link.status == TenantWorkerStatus.BLOCKED:
-                continue
-            if not w.is_marketplace_visible:
-                continue
-            if is_team:
+            if is_blocked or not w.is_marketplace_visible or is_team:
                 continue
         else:  # scope == "all"
-            if link is not None and link.status == TenantWorkerStatus.BLOCKED:
+            if is_blocked:
                 continue
             # Privacy rule: private workers ONLY appear to tenants with an explicit link
             if not is_team and not w.is_marketplace_visible:
@@ -113,6 +115,11 @@ async def list_workers(
         if spec_filter:
             specs = [s.upper() for s in (w.specialties or [])]
             if spec_filter not in specs:
+                continue
+
+        if search_filter:
+            hay = f"{w.full_name} {w.nickname or ''} {w.phone}".lower()
+            if search_filter not in hay:
                 continue
 
         results.append(_serialize_worker(w, link))
@@ -245,4 +252,40 @@ async def update_tenant_worker_status(
     await db.commit()
     await db.refresh(worker)
     await db.refresh(link)
+    return _serialize_worker(worker, link)
+
+
+@router.patch("/{worker_id}", response_model=WorkerResponse)
+async def update_worker(
+    worker_id: UUID,
+    payload: WorkerUpdate,
+    tenant_id: UUID = Depends(get_required_tenant_id),
+    _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER)),
+    db: AsyncSession = Depends(get_db),
+):
+    w_res = await db.execute(select(Worker).where(Worker.id == worker_id))
+    worker = w_res.scalar_one_or_none()
+    if worker is None:
+        raise HTTPException(status_code=404, detail="Trabalhador não encontrado")
+
+    link_res = await db.execute(
+        select(TenantWorker).where(TenantWorker.tenant_id == tenant_id, TenantWorker.worker_id == worker_id)
+    )
+    link = link_res.scalar_one_or_none()
+    if link is None and worker.origin_tenant_id != tenant_id:
+        raise HTTPException(status_code=403, detail="Apenas empresas vinculadas podem editar este trabalhador")
+
+    updates = payload.model_dump(exclude_unset=True)
+    for field, value in updates.items():
+        if field == "specialties" and value is not None:
+            value = [s.strip().upper() for s in value if s.strip()] or ["SERVENTE"]
+        setattr(worker, field, value)
+
+    if "is_marketplace_visible" in updates and link is not None and worker.origin_tenant_id == tenant_id:
+        link.is_exclusive_private = not bool(updates["is_marketplace_visible"])
+
+    await db.commit()
+    await db.refresh(worker)
+    if link is not None:
+        await db.refresh(link)
     return _serialize_worker(worker, link)

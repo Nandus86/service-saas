@@ -178,7 +178,7 @@ async def worker_decline_offer(
 async def preview_matching_candidates(
     job_id: UUID,
     tenant_id: UUID = Depends(get_required_tenant_id),
-    _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER)),
+    _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER, UserRole.SUPERVISOR)),
     db: AsyncSession = Depends(get_db),
 ):
     res = await db.execute(select(JobOrder).where(JobOrder.id == job_id, JobOrder.tenant_id == tenant_id))

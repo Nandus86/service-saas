@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Send, MapPin, Plus, Smartphone } from "lucide-react";
-import { apiFetch } from "@/lib/api";
-import type { ChatMessage, WhatsAppInstance } from "@/types";
+import { Send, MapPin, Plus, Smartphone, Trash2, PlugZap, RotateCcw, Camera } from "lucide-react";
+import { apiFetch, getStoredUser } from "@/lib/api";
+import type { ChatMessage, WhatsAppInstance, WorkSite } from "@/types";
 
 export default function WhatsAppAdminPage() {
   const [instances, setInstances] = useState<WhatsAppInstance[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [sites, setSites] = useState<WorkSite[]>([]);
   const [showNew, setShowNew] = useState(false);
+  const [isSupervisor, setIsSupervisor] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
   // New instance form
   const [name, setName] = useState("");
@@ -21,46 +24,91 @@ export default function WhatsAppAdminPage() {
   // Simulator
   const [simPhone, setSimPhone] = useState("5511999990001");
   const [simText, setSimText] = useState("");
-  const [simLat] = useState("-23.5675");
-  const [simLon] = useState("-46.6789");
+  const [simLat, setSimLat] = useState("-23.5675");
+  const [simLon, setSimLon] = useState("-46.6789");
 
-  async function load() {
-    const [inst, msgs] = await Promise.all([
-      apiFetch<WhatsAppInstance[]>("/api/whatsapp/instances"),
-      apiFetch<ChatMessage[]>(`/api/whatsapp/messages?phone=${encodeURIComponent(simPhone)}`),
-    ]);
-    setInstances(inst);
+  async function loadMessages(phone = simPhone) {
+    const msgs = await apiFetch<ChatMessage[]>(
+      `/api/whatsapp/messages?phone=${encodeURIComponent(phone)}`
+    );
     setMessages(msgs);
   }
 
+  async function loadInstances() {
+    const inst = await apiFetch<WhatsAppInstance[]>("/api/whatsapp/instances");
+    setInstances(inst);
+  }
+
   useEffect(() => {
+    const user = getStoredUser();
+    const sup = user?.role === "SUPERVISOR";
+    queueMicrotask(() => setIsSupervisor(sup));
     Promise.all([
-      apiFetch<WhatsAppInstance[]>("/api/whatsapp/instances"),
+      sup ? Promise.resolve([] as WhatsAppInstance[]) : apiFetch<WhatsAppInstance[]>("/api/whatsapp/instances"),
       apiFetch<ChatMessage[]>(`/api/whatsapp/messages?phone=${encodeURIComponent("5511999990001")}`),
-    ]).then(([inst, msgs]) => {
+      apiFetch<WorkSite[]>("/api/work-sites"),
+    ]).then(([inst, msgs, s]) => {
       setInstances(inst);
       setMessages(msgs);
+      setSites(s);
+      if (s[0]) {
+        setSimLat(String(s[0].latitude));
+        setSimLon(String(s[0].longitude));
+      }
     });
   }, []);
 
   async function handleCreateInstance(e: React.FormEvent) {
     e.preventDefault();
-    await apiFetch("/api/whatsapp/instances", {
-      method: "POST",
-      body: JSON.stringify({
-        name,
-        provider,
-        base_url: baseUrl || null,
-        instance_key: instanceKey,
-        api_token: apiToken || null,
-        webhook_secret: webhookSecret || null,
-        is_default: true,
-      }),
-    });
-    setShowNew(false);
-    setName("");
-    setInstanceKey("");
-    await load();
+    setFeedback(null);
+    try {
+      await apiFetch("/api/whatsapp/instances", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          provider,
+          base_url: baseUrl || null,
+          instance_key: instanceKey,
+          api_token: apiToken || null,
+          webhook_secret: webhookSecret || null,
+          is_default: true,
+        }),
+      });
+      setShowNew(false);
+      setName("");
+      setInstanceKey("");
+      setApiToken("");
+      setWebhookSecret("");
+      setFeedback({ ok: true, msg: "Instância WhatsApp cadastrada com sucesso!" });
+      await loadInstances();
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao criar instância" });
+    }
+  }
+
+  async function handleTestInstance(id: string) {
+    setFeedback(null);
+    try {
+      const res = await apiFetch<{ status: string; detail: string }>(
+        `/api/whatsapp/instances/${id}/test`,
+        { method: "POST" }
+      );
+      setFeedback({ ok: res.status === "CONNECTED", msg: `${res.status}: ${res.detail}` });
+      await loadInstances();
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao testar conexão" });
+    }
+  }
+
+  async function handleDeleteInstance(id: string) {
+    setFeedback(null);
+    try {
+      await apiFetch(`/api/whatsapp/instances/${id}`, { method: "DELETE" });
+      setFeedback({ ok: true, msg: "Instância removida." });
+      await loadInstances();
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao excluir instância" });
+    }
   }
 
   async function simulateText(textToSend: string) {
@@ -69,43 +117,91 @@ export default function WhatsAppAdminPage() {
       body: JSON.stringify({ phone: simPhone, message_type: "text", text: textToSend }),
     });
     setSimText("");
-    const msgs = await apiFetch<ChatMessage[]>(`/api/whatsapp/messages?phone=${encodeURIComponent(simPhone)}`);
-    setMessages(msgs);
+    await loadMessages(simPhone);
   }
 
-  async function simulateLocation() {
+  async function simulateLocation(lat = simLat, lon = simLon) {
     await apiFetch("/api/whatsapp/simulate-inbound", {
       method: "POST",
       body: JSON.stringify({
         phone: simPhone,
         message_type: "location",
-        text: "Localização atual",
-        latitude: parseFloat(simLat),
-        longitude: parseFloat(simLon),
+        text: `Localização GPS (${lat}, ${lon})`,
+        latitude: parseFloat(lat),
+        longitude: parseFloat(lon),
       }),
     });
-    const msgs = await apiFetch<ChatMessage[]>(`/api/whatsapp/messages?phone=${encodeURIComponent(simPhone)}`);
-    setMessages(msgs);
+    await loadMessages(simPhone);
+  }
+
+  async function simulateSelfie() {
+    await apiFetch("/api/whatsapp/simulate-inbound", {
+      method: "POST",
+      body: JSON.stringify({
+        phone: simPhone,
+        message_type: "image",
+        text: "Selfie na obra",
+        media_url: "/icon.svg",
+      }),
+    });
+    await loadMessages(simPhone);
+  }
+
+  async function resetSimulator() {
+    await apiFetch("/api/whatsapp/simulator/reset", {
+      method: "POST",
+      body: JSON.stringify({ phone: simPhone }),
+    });
+    setFeedback({ ok: true, msg: `Fluxo de conversa resetado para ${simPhone}!` });
+  }
+
+  function applySiteGps(farAway: boolean) {
+    const s = sites[0];
+    if (!s) return;
+    const lat = farAway ? s.latitude + 0.012 : s.latitude;
+    const lon = farAway ? s.longitude + 0.012 : s.longitude;
+    setSimLat(lat.toFixed(6));
+    setSimLon(lon.toFixed(6));
+    setFeedback({
+      ok: true,
+      msg: farAway
+        ? "GPS ajustado FORA do raio da obra (gera PENDING_APPROVAL)."
+        : `GPS ajustado DENTRO do raio da obra ${s.name}.`,
+    });
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Conexão WhatsApp &amp; Simulador</h1>
           <p className="text-sm text-slate-500">
             Conecte sua instância do <strong>whatsmeow-basileia</strong> (ou Meta Cloud API) e teste o fluxo completo no simulador.
           </p>
         </div>
-        <button
-          onClick={() => setShowNew(!showNew)}
-          className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2"
-        >
-          <Plus className="w-4 h-4" /> Nova Instância
-        </button>
+        {!isSupervisor && (
+          <button
+            onClick={() => setShowNew(!showNew)}
+            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" /> Nova Instância
+          </button>
+        )}
       </div>
 
-      {showNew && (
+      {feedback && (
+        <div
+          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+            feedback.ok
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-amber-50 border-amber-200 text-amber-900"
+          }`}
+        >
+          {feedback.msg}
+        </div>
+      )}
+
+      {showNew && !isSupervisor && (
         <form onSubmit={handleCreateInstance} className="bg-white rounded-xl border border-slate-200 p-5 grid sm:grid-cols-3 gap-3">
           <input required placeholder="Nome (ex: WhatsApp Principal)" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           <select value={provider} onChange={(e) => setProvider(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -124,41 +220,81 @@ export default function WhatsAppAdminPage() {
       )}
 
       {/* Instances list */}
-      <div className="grid md:grid-cols-2 gap-4">
-        {instances.map((inst) => (
-          <div key={inst.id} className="bg-white rounded-xl border border-slate-200 p-4 flex items-center justify-between">
-            <div>
-              <p className="font-bold text-slate-900 text-sm">{inst.name}</p>
-              <p className="text-xs text-slate-500">
-                {inst.provider} • key: <code>{inst.instance_key}</code>
-              </p>
-              <p className="text-[11px] text-slate-400 mt-1">
-                Webhook: <code>/api/webhooks/whatsapp/whatsmeow/{inst.instance_key}</code>
-              </p>
+      {!isSupervisor && (
+        <div className="grid md:grid-cols-2 gap-4">
+          {instances.map((inst) => (
+            <div key={inst.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-bold text-slate-900 text-sm">{inst.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {inst.provider} • key: <code>{inst.instance_key}</code>
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1 break-all">
+                    Webhook: <code>/api/webhooks/whatsapp/whatsmeow/{inst.instance_key}</code>
+                  </p>
+                </div>
+                <span
+                  className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                    inst.status === "CONNECTED"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {inst.status}
+                </span>
+              </div>
+              <div className="flex gap-2 pt-2 border-t border-slate-100">
+                <button
+                  onClick={() => handleTestInstance(inst.id)}
+                  className="flex-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 py-1.5 rounded-lg flex items-center justify-center gap-1"
+                >
+                  <PlugZap className="w-3.5 h-3.5" /> Testar Conexão
+                </button>
+                <button
+                  onClick={() => handleDeleteInstance(inst.id)}
+                  className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Excluir
+                </button>
+              </div>
             </div>
-            <span className="text-xs font-bold bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full">
-              {inst.status}
-            </span>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Interactive WhatsApp Simulator */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="bg-emerald-700 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Smartphone className="w-5 h-5" />
-            <span className="font-bold text-sm">Simulador Interativo de WhatsApp do Trabalhador</span>
+            <span className="font-bold text-sm">Simulador Interativo de WhatsApp</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-emerald-100">Telefone:</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              onChange={(e) => {
+                if (e.target.value) {
+                  setSimPhone(e.target.value);
+                  loadMessages(e.target.value);
+                }
+              }}
+              value={simPhone}
+              className="rounded px-2 py-1 text-xs text-slate-900 bg-white font-semibold"
+            >
+              <option value="5511999990001">João Pedreiro (5511999990001)</option>
+              <option value="5511999990002">Lucas Servente (5511999990002)</option>
+              <option value="5511988881234">Novo Cadastro (5511988881234)</option>
+            </select>
             <input
               value={simPhone}
               onChange={(e) => setSimPhone(e.target.value)}
               className="rounded px-2 py-1 text-xs text-slate-900 bg-white font-semibold w-36"
             />
-            <button onClick={load} className="text-xs bg-emerald-900 px-2.5 py-1 rounded font-semibold">
+            <button onClick={() => loadMessages(simPhone)} className="text-xs bg-emerald-900 px-2.5 py-1 rounded font-semibold">
               Carregar
+            </button>
+            <button onClick={resetSimulator} className="text-xs bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-semibold flex items-center gap-1">
+              <RotateCcw className="w-3 h-3" /> Resetar Fluxo
             </button>
           </div>
         </div>
@@ -187,9 +323,9 @@ export default function WhatsAppAdminPage() {
           )}
         </div>
 
-        <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2">
-          <div className="flex flex-wrap gap-1.5">
-            {["Oi", "MENU", "1", "2", "PONTO", "VAGAS", "GANHOS"].map((cmd) => (
+        <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2.5">
+          <div className="flex flex-wrap gap-1.5 items-center">
+            {["Oi", "MENU", "1", "2", "3", "PONTO", "VAGAS", "GANHOS", "CONFIRMAR", "CANCELAR"].map((cmd) => (
               <button
                 key={cmd}
                 type="button"
@@ -201,12 +337,32 @@ export default function WhatsAppAdminPage() {
             ))}
             <button
               type="button"
-              onClick={simulateLocation}
-              className="text-xs bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-2.5 py-1 rounded-full font-semibold flex items-center gap-1"
+              onClick={simulateSelfie}
+              className="text-xs bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 px-2.5 py-1 rounded-full font-semibold flex items-center gap-1"
             >
-              <MapPin className="w-3 h-3" /> Enviar GPS ({simLat}, {simLon})
+              <Camera className="w-3 h-3" /> Selfie
             </button>
           </div>
+
+          <div className="flex flex-wrap gap-2 items-center text-xs bg-white border border-slate-200 rounded-lg p-2">
+            <span className="font-semibold text-slate-600">GPS:</span>
+            <input value={simLat} onChange={(e) => setSimLat(e.target.value)} className="border border-slate-300 rounded px-2 py-1 w-24" />
+            <input value={simLon} onChange={(e) => setSimLon(e.target.value)} className="border border-slate-300 rounded px-2 py-1 w-24" />
+            <button type="button" onClick={() => applySiteGps(false)} className="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-semibold">
+              Na Obra
+            </button>
+            <button type="button" onClick={() => applySiteGps(true)} className="px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded font-semibold">
+              Longe (Fora do Raio)
+            </button>
+            <button
+              type="button"
+              onClick={() => simulateLocation(simLat, simLon)}
+              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold flex items-center gap-1 ml-auto"
+            >
+              <MapPin className="w-3 h-3" /> Enviar GPS
+            </button>
+          </div>
+
           <form
             onSubmit={(e) => {
               e.preventDefault();

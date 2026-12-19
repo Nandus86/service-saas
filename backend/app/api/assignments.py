@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, get_required_tenant_id, require_role
-from app.database import get_db
+from app.database import get_db, utcnow
 from app.models.job_assignment import AssignmentStatus, JobAssignment
 from app.models.job_order import JobOrder
 from app.models.message import Message
@@ -121,6 +121,30 @@ async def complete_assignment(
     assignment.status = AssignmentStatus.COMPLETED
     await db.commit()
     return {"status": assignment.status.value}
+
+
+@router.post("/{assignment_id}/confirm-presence")
+async def confirm_assignment_presence(
+    assignment_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(JobAssignment).where(JobAssignment.id == assignment_id))
+    assignment = res.scalar_one_or_none()
+    if assignment is None:
+        raise HTTPException(status_code=404, detail="Alocação não encontrada")
+
+    if current_user.role == UserRole.WORKER and assignment.worker_id != current_user.worker_id:
+        raise HTTPException(status_code=403, detail="Sem permissão")
+    if current_user.role not in (UserRole.SUPERADMIN, UserRole.WORKER) and assignment.tenant_id != current_user.tenant_id:
+        raise HTTPException(status_code=403, detail="Sem permissão")
+
+    assignment.day_before_confirmed_at = utcnow()
+    await db.commit()
+    return {
+        "status": assignment.status.value,
+        "day_before_confirmed_at": assignment.day_before_confirmed_at.isoformat(),
+    }
 
 
 @router.get("/{assignment_id}/messages", response_model=list[MessageResponse])

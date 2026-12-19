@@ -2,7 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { HardHat, Building2, Smartphone, KeyRound, ArrowRight } from "lucide-react";
+import {
+  HardHat,
+  Building2,
+  Smartphone,
+  KeyRound,
+  ArrowRight,
+  ShieldCheck,
+  ClipboardCheck,
+} from "lucide-react";
 import { apiFetch, homeRouteForRole, saveAuth } from "@/lib/api";
 import type { AuthResponse } from "@/types";
 
@@ -29,16 +37,17 @@ export default function LoginPage() {
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(false);
+  const [demoLoading, setDemoLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleEmployerLogin(e: React.FormEvent) {
-    e.preventDefault();
+  async function performLogin(loginEmail: string, loginPass: string, demoKey?: string) {
     setError(null);
-    setLoading(true);
+    if (demoKey) setDemoLoading(demoKey);
+    else setLoading(true);
     try {
       const res = await apiFetch<AuthResponse>("/api/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: loginEmail, password: loginPass }),
       });
       saveAuth(res.access_token, res.user);
       router.push(homeRouteForRole(res.user.role));
@@ -46,7 +55,13 @@ export default function LoginPage() {
       setError(err instanceof Error ? err.message : "Erro ao entrar");
     } finally {
       setLoading(false);
+      setDemoLoading(null);
     }
+  }
+
+  async function handleEmployerLogin(e: React.FormEvent) {
+    e.preventDefault();
+    await performLogin(email, password);
   }
 
   async function handleSignupTenant(e: React.FormEvent) {
@@ -74,15 +89,17 @@ export default function LoginPage() {
     }
   }
 
-  async function handleRequestOtp(e: React.FormEvent) {
-    e.preventDefault();
+  async function requestOtpForPhone(phone: string, isDemo = false) {
     setError(null);
-    setLoading(true);
+    if (isDemo) setDemoLoading("worker");
+    else setLoading(true);
     try {
       const res = await apiFetch<{ status: string; dev_code?: string }>("/api/auth/otp/request", {
         method: "POST",
-        body: JSON.stringify({ phone: workerPhone }),
+        body: JSON.stringify({ phone }),
       });
+      setWorkerPhone(phone);
+      setTab("worker");
       setOtpSent(true);
       if (res.dev_code) {
         setDevOtpHint(res.dev_code);
@@ -92,7 +109,13 @@ export default function LoginPage() {
       setError(err instanceof Error ? err.message : "Erro ao enviar código");
     } finally {
       setLoading(false);
+      setDemoLoading(null);
     }
+  }
+
+  async function handleRequestOtp(e: React.FormEvent) {
+    e.preventDefault();
+    await requestOtpForPhone(workerPhone);
   }
 
   async function handleVerifyOtp(e: React.FormEvent) {
@@ -113,18 +136,7 @@ export default function LoginPage() {
     }
   }
 
-  function fillDemoEmployer() {
-    setTab("employer");
-    setEmail("gestor@horizonte.com.br");
-    setPassword("gestor123");
-  }
-
-  function fillDemoWorker() {
-    setTab("worker");
-    setWorkerPhone("5511999990001");
-    setOtpSent(false);
-    setDevOtpHint(null);
-  }
+  const busy = loading || demoLoading !== null;
 
   return (
     <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center p-4">
@@ -218,7 +230,7 @@ export default function LoginPage() {
               </div>
               <button
                 type="submit"
-                disabled={loading}
+                disabled={busy}
                 className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-lg flex items-center justify-center gap-2 transition disabled:opacity-50"
               >
                 {loading ? "Entrando..." : "Acessar Painel"}
@@ -249,7 +261,7 @@ export default function LoginPage() {
                   </div>
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={busy}
                     className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg transition disabled:opacity-50"
                   >
                     {loading ? "Enviando..." : "Receber Código no WhatsApp"}
@@ -277,7 +289,7 @@ export default function LoginPage() {
                   </div>
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={busy}
                     className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-3 rounded-lg transition disabled:opacity-50"
                   >
                     {loading ? "Validando..." : "Entrar no App do Trabalhador"}
@@ -367,7 +379,7 @@ export default function LoginPage() {
               </div>
               <button
                 type="submit"
-                disabled={loading}
+                disabled={busy}
                 className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-lg transition disabled:opacity-50"
               >
                 {loading ? "Criando empresa..." : "Criar Conta Multi-Tenant"}
@@ -375,25 +387,47 @@ export default function LoginPage() {
             </form>
           )}
 
-          {/* Quick demo shortcuts */}
+          {/* Quick demo shortcuts (1-click instant login) */}
           <div className="mt-6 pt-4 border-t border-slate-200">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Acesso Rápido Demo
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+              Acesso Rápido Demo (1 clique)
             </p>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
-                onClick={fillDemoEmployer}
-                className="text-xs border border-slate-200 hover:bg-slate-50 rounded-lg py-2 px-2 text-slate-700 font-medium"
+                disabled={busy}
+                onClick={() => performLogin("gestor@horizonte.com.br", "gestor123", "gestor")}
+                className="text-xs border border-amber-200 bg-amber-50/70 hover:bg-amber-100 rounded-lg py-2.5 px-2 text-slate-900 font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
               >
-                Gestor Horizonte
+                <Building2 className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                {demoLoading === "gestor" ? "Entrando..." : "Gestor Horizonte"}
               </button>
               <button
                 type="button"
-                onClick={fillDemoWorker}
-                className="text-xs border border-slate-200 hover:bg-slate-50 rounded-lg py-2 px-2 text-slate-700 font-medium"
+                disabled={busy}
+                onClick={() => performLogin("mestre@horizonte.com.br", "mestre123", "mestre")}
+                className="text-xs border border-blue-200 bg-blue-50/70 hover:bg-blue-100 rounded-lg py-2.5 px-2 text-slate-900 font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
               >
-                João Pedreiro (OTP)
+                <ClipboardCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                {demoLoading === "mestre" ? "Entrando..." : "Mestre de Obras"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => requestOtpForPhone("5511999990001", true)}
+                className="text-xs border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 rounded-lg py-2.5 px-2 text-slate-900 font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+              >
+                <Smartphone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                {demoLoading === "worker" ? "Gerando OTP..." : "João Pedreiro"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => performLogin("superadmin@servicesaas.com.br", "admin123", "superadmin")}
+                className="text-xs border border-slate-300 bg-slate-100 hover:bg-slate-200 rounded-lg py-2.5 px-2 text-slate-900 font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-slate-700 shrink-0" />
+                {demoLoading === "superadmin" ? "Entrando..." : "SuperAdmin SaaS"}
               </button>
             </div>
           </div>

@@ -68,3 +68,21 @@ class SimulateInboundRequest(BaseModel):
     latitude: Optional[float] = None
     longitude: Optional[float] = None
     media_url: Optional[str] = None
+
+
+class SimulatorResetRequest(BaseModel):
+    phone: str
+
+
+class TenantUserCreate(BaseModel):
+    full_name: str = Field(min_length=2, max_length=255)
+    email: str = Field(min_length=5, max_length=255)
+    phone: Optional[str] = None
+    password: str = Field(min_length=6)
+    role: str = "SUPERVISOR"  # SUPERVISOR | EMPLOYER | TENANT_ADMIN
+
+
+class TenantUserUpdate(BaseModel):
+    is_active: Optional[bool] = None
+    role: Optional[str] = None
+    full_name: Optional[str] = None

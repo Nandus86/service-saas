@@ -1,7 +1,8 @@
 """Post-service Reviews Endpoints."""
+from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +15,23 @@ from app.models.worker import Worker
 from app.schemas.finance import ReviewCreateRequest, ReviewResponse
 
 router = APIRouter()
+
+
+@router.get("", response_model=list[ReviewResponse])
+async def list_reviews(
+    worker_id: Optional[UUID] = Query(default=None),
+    assignment_id: Optional[UUID] = Query(default=None),
+    tenant_id: UUID = Depends(get_required_tenant_id),
+    _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER, UserRole.SUPERVISOR)),
+    db: AsyncSession = Depends(get_db),
+):
+    stmt = select(Review).where(Review.tenant_id == tenant_id).order_by(Review.created_at.desc())
+    if worker_id:
+        stmt = stmt.where(Review.worker_id == worker_id)
+    if assignment_id:
+        stmt = stmt.where(Review.assignment_id == assignment_id)
+    res = await db.execute(stmt)
+    return res.scalars().all()
 
 
 @router.post("", response_model=ReviewResponse, status_code=201)

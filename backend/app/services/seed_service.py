@@ -1,22 +1,140 @@
 """Idempotent demo data seeder for rapid testing & onboarding."""
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.security import hash_password
 from app.database import utcnow
 from app.models.job_assignment import AssignmentStatus, JobAssignment
+from app.models.job_offer import JobOffer, OfferStatus
 from app.models.job_order import JobOrder, JobOrderStatus, PayModel
 from app.models.tenant import DEFAULT_TENANT_SETTINGS, Tenant
+from app.models.time_entry import TimeEntry, TimeEntrySource, TimeEntryType, ValidationStatus
 from app.models.user import User, UserRole
 from app.models.whatsapp_instance import WhatsAppInstance, WhatsAppProviderType
 from app.models.work_site import WorkSite
 from app.models.worker import TenantWorker, TenantWorkerStatus, Worker
+from app.services.geofence_service import recalculate_workday_summary
+
+
+async def ensure_demo_operational_samples(db: AsyncSession) -> None:
+    """Idempotently add sample punches, workday summary, and a pending offer for Construtora Horizonte."""
+    t_res = await db.execute(select(Tenant).where(Tenant.slug == "construtora-horizonte"))
+    t1 = t_res.scalar_one_or_none()
+    if t1 is None:
+        return
+
+    existing_entry = (
+        await db.execute(select(TimeEntry.id).where(TimeEntry.tenant_id == t1.id).limit(1))
+    ).scalar_one_or_none()
+    if existing_entry is not None:
+        return
+
+    site_res = await db.execute(select(WorkSite).where(WorkSite.tenant_id == t1.id).limit(1))
+    site1 = site_res.scalar_one_or_none()
+    assign_res = await db.execute(
+        select(JobAssignment).where(JobAssignment.tenant_id == t1.id).limit(1)
+    )
+    assign1 = assign_res.scalar_one_or_none()
+    if site1 is None or assign1 is None:
+        return
+
+    today = utcnow().date()
+    yesterday = today - timedelta(days=1)
+
+    # Completed yesterday shift (4 validated punches -> generates WorkdaySummary for Financeiro)
+    punches_yesterday = [
+        (TimeEntryType.CHECK_IN, datetime.combine(yesterday, time(7, 2))),
+        (TimeEntryType.BREAK_START, datetime.combine(yesterday, time(12, 0))),
+        (TimeEntryType.BREAK_END, datetime.combine(yesterday, time(13, 0))),
+        (TimeEntryType.CHECK_OUT, datetime.combine(yesterday, time(17, 15))),
+    ]
+    for etype, ts in punches_yesterday:
+        db.add(
+            TimeEntry(
+                tenant_id=t1.id,
+                assignment_id=assign1.id,
+                worker_id=assign1.worker_id,
+                work_site_id=site1.id,
+                work_date=yesterday,
+                entry_type=etype,
+                recorded_at=ts,
+                source=TimeEntrySource.WHATSAPP,
+                latitude=site1.latitude + 0.0002,
+                longitude=site1.longitude - 0.0001,
+                distance_meters=24.5,
+                validation_status=ValidationStatus.VALIDATED,
+                validation_reason="Dentro do raio (24m)",
+            )
+        )
+
+    # One today PENDING_APPROVAL out-of-geofence punch so admin/mestre can test Approve/Reject immediately
+    db.add(
+        TimeEntry(
+            tenant_id=t1.id,
+            assignment_id=assign1.id,
+            worker_id=assign1.worker_id,
+            work_site_id=site1.id,
+            work_date=today,
+            entry_type=TimeEntryType.CHECK_IN,
+            recorded_at=datetime.combine(today, time(7, 18)),
+            source=TimeEntrySource.WHATSAPP,
+            latitude=site1.latitude + 0.0085,
+            longitude=site1.longitude + 0.0075,
+            distance_meters=1215.0,
+            validation_status=ValidationStatus.PENDING_APPROVAL,
+            validation_reason=f"Fora do raio da obra (1215m > {site1.geofence_radius_meters}m)",
+        )
+    )
+    await db.flush()
+    await recalculate_workday_summary(db, assign1, yesterday)
+    await recalculate_workday_summary(db, assign1, today)
+
+    # Also ensure a SENT offer exists for Lucas (servente) or João so Worker Vagas has an active invite
+    w2 = (await db.execute(select(Worker).where(Worker.phone == "5511999990002"))).scalar_one_or_none()
+    if w2 is not None:
+        job_srv = JobOrder(
+            tenant_id=t1.id,
+            work_site_id=site1.id,
+            title="Apoio de Servente — Concretagem da Laje",
+            description="Auxílio na concretagem, transporte de carrinhos e organização do canteiro.",
+            specialty="SERVENTE",
+            vacancies_total=2,
+            vacancies_filled=0,
+            start_date=today,
+            end_date=today + timedelta(days=2),
+            start_time=time(7, 0),
+            end_time=time(17, 0),
+            break_minutes=60,
+            pay_model=PayModel.DAILY,
+            pay_rate=150.0,
+            provides_lunch=True,
+            provides_transport=True,
+            include_marketplace=True,
+            status=JobOrderStatus.DISPATCHING,
+            current_wave=1,
+        )
+        db.add(job_srv)
+        await db.flush()
+        db.add(
+            JobOffer(
+                tenant_id=t1.id,
+                job_order_id=job_srv.id,
+                worker_id=w2.id,
+                wave_number=1,
+                match_score=92.5,
+                status=OfferStatus.SENT,
+                expires_at=utcnow() + timedelta(hours=24),
+            )
+        )
+
+    await db.commit()
 
 
 async def seed_demo_data(db: AsyncSession) -> dict[str, str]:
     existing = await db.execute(select(User.id).limit(1))
     if existing.scalar_one_or_none() is not None:
+        await ensure_demo_operational_samples(db)
         return {"status": "already_seeded"}
 
     # SuperAdmin
@@ -263,4 +381,5 @@ async def seed_demo_data(db: AsyncSession) -> dict[str, str]:
     )
     db.add(assign1)
     await db.commit()
+    await ensure_demo_operational_samples(db)
     return {"status": "seeded"}
