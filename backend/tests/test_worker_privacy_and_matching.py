@@ -156,3 +156,147 @@ async def test_worker_privacy_and_atomic_vacancy_lock(client):
     cancel_res = await client.post(f"/api/assignments/{assign1_id}/cancel?reason=Imprevisto", headers=w1_headers)
     assert cancel_res.status_code == 200
     assert cancel_res.json()["promoted_assignment_id"] is not None
+
+
+@pytest.mark.asyncio
+async def test_internal_team_not_blocked_by_distance_and_marketplace_distance_filter(client):
+    # Create Tenant A and Tenant B
+    t_a = (
+        await client.post(
+            "/api/auth/signup-tenant",
+            json={
+                "company_name": "Construtora SC",
+                "admin_name": "Admin SC",
+                "email": "sc@emp.com",
+                "password": "password123",
+            },
+        )
+    ).json()
+    t_b = (
+        await client.post(
+            "/api/auth/signup-tenant",
+            json={
+                "company_name": "Parceira SP",
+                "admin_name": "Admin SP",
+                "email": "sp@emp.com",
+                "password": "password123",
+            },
+        )
+    ).json()
+    h_a = {"Authorization": f"Bearer {t_a['access_token']}"}
+    h_b = {"Authorization": f"Bearer {t_b['access_token']}"}
+
+    # Tenant A internal APPROVED worker in São Paulo
+    w_internal = await client.post(
+        "/api/workers",
+        headers=h_a,
+        json={
+            "full_name": "Pedreiro Interno SP",
+            "phone": "11922220001",
+            "specialties": ["PEDREIRO"],
+            "latitude": -23.56,
+            "longitude": -46.68,
+            "max_distance_km": 25,
+            "expected_daily_rate": 220,
+            "is_marketplace_visible": False,
+            "is_exclusive_private": True,
+        },
+    )
+    assert w_internal.status_code == 201
+
+    # Tenant B public marketplace worker in São Paulo
+    w_market = await client.post(
+        "/api/workers",
+        headers=h_b,
+        json={
+            "full_name": "Pedreiro Marketplace SP",
+            "phone": "11922220002",
+            "specialties": ["PEDREIRO"],
+            "latitude": -23.56,
+            "longitude": -46.68,
+            "max_distance_km": 30,
+            "expected_daily_rate": 200,
+            "is_marketplace_visible": True,
+        },
+    )
+    assert w_market.status_code == 201
+
+    # Tenant A creates a WorkSite in Camboriú (~435 km from São Paulo)
+    site_sc = (
+        await client.post(
+            "/api/work-sites",
+            headers=h_a,
+            json={
+                "name": "Obra Camboriu",
+                "address": "Rua Central, 50",
+                "city": "Camboriú",
+                "latitude": -27.0369,
+                "longitude": -48.6533,
+            },
+        )
+    ).json()
+
+    today = date.today()
+    job_limited = (
+        await client.post(
+            "/api/job-orders",
+            headers=h_a,
+            json={
+                "work_site_id": site_sc["id"],
+                "title": "Muro Camboriu",
+                "description": "Levantar muro 20m",
+                "specialty": "PEDREIRO",
+                "vacancies_total": 1,
+                "start_date": str(today),
+                "end_date": str(today),
+                "pay_model": "DAILY",
+                "pay_rate": 240,
+                "include_marketplace": True,
+                "max_distance_km": 30,
+            },
+        )
+    ).json()
+
+    # Default matching: internal team worker IS included despite >400 km; distant marketplace worker is excluded
+    cands = (await client.get(f"/api/job-orders/{job_limited['id']}/candidates", headers=h_a)).json()
+    assert len(cands) == 1
+    assert cands[0]["full_name"] == "Pedreiro Interno SP"
+    assert cands[0]["is_internal_team"] is True
+    assert cands[0]["distance_km"] > 400
+
+    # Diagnostics explain the 1 excluded marketplace worker
+    diag = (await client.get(f"/api/job-orders/{job_limited['id']}/diagnostics", headers=h_a)).json()
+    assert diag["eligible"] == 1
+    assert diag["too_far"] == 1
+    assert diag["site_city"] == "Camboriú"
+
+    # ignore_distance=true includes BOTH workers
+    cands_all = (
+        await client.get(f"/api/job-orders/{job_limited['id']}/candidates?ignore_distance=true", headers=h_a)
+    ).json()
+    names_all = {c["full_name"] for c in cands_all}
+    assert names_all == {"Pedreiro Interno SP", "Pedreiro Marketplace SP"}
+
+    # JobOrder with max_distance_km=0 ("sem limite") includes BOTH workers automatically
+    job_unlimited = (
+        await client.post(
+            "/api/job-orders",
+            headers=h_a,
+            json={
+                "work_site_id": site_sc["id"],
+                "title": "Muro Sem Limite Km",
+                "description": "Levantar muro 20m",
+                "specialty": "PEDREIRO",
+                "vacancies_total": 1,
+                "start_date": str(today),
+                "end_date": str(today),
+                "pay_model": "DAILY",
+                "pay_rate": 240,
+                "include_marketplace": True,
+                "max_distance_km": 0,
+            },
+        )
+    ).json()
+    assert job_unlimited["max_distance_km"] == 0
+    cands_unlimited = (await client.get(f"/api/job-orders/{job_unlimited['id']}/candidates", headers=h_a)).json()
+    assert {c["full_name"] for c in cands_unlimited} == {"Pedreiro Interno SP", "Pedreiro Marketplace SP"}

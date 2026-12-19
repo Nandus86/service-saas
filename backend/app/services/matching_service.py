@@ -32,6 +32,7 @@ async def find_eligible_workers(
     db: AsyncSession,
     job_order: JobOrder,
     exclude_already_offered: bool = True,
+    ignore_distance: bool = False,
 ) -> list[MatchCandidate]:
     site_res = await db.execute(select(WorkSite).where(WorkSite.id == job_order.work_site_id))
     site = site_res.scalar_one()
@@ -98,14 +99,27 @@ async def find_eligible_workers(
         if target_spec not in specs and "GERAL" not in specs:
             continue
 
-        # Distance filter
+        # Distance calculation & filter:
+        # Internal team (APPROVED link) is NEVER hard-excluded by distance so the
+        # company can dispatch its own workers to sites in other cities/states.
+        # External marketplace workers respect max_distance_km unless ignored or 0 (unlimited).
         distance_km: Optional[float] = None
         if w.latitude is not None and w.longitude is not None:
             dist_m = haversine_distance_meters(w.latitude, w.longitude, site.latitude, site.longitude)
             distance_km = round(dist_m / 1000.0, 2)
-            max_km = min(float(job_order.max_distance_km or 30.0), float(w.max_distance_km or 30.0))
-            if distance_km > max_km:
-                continue
+            if (
+                not is_internal
+                and not ignore_distance
+                and job_order.max_distance_km is not None
+                and float(job_order.max_distance_km) > 0
+            ):
+                job_max_km = float(job_order.max_distance_km)
+                if w.max_distance_km is not None and float(w.max_distance_km) > 0:
+                    effective_max_km = min(job_max_km, float(w.max_distance_km))
+                else:
+                    effective_max_km = job_max_km
+                if distance_km > effective_max_km:
+                    continue
 
         # Composite match score (0..100+)
         score = 50.0
@@ -127,6 +141,112 @@ async def find_eligible_workers(
 
     candidates.sort(key=lambda c: c.score, reverse=True)
     return candidates
+
+
+async def diagnose_matching(
+    db: AsyncSession,
+    job_order: JobOrder,
+) -> dict:
+    """Inspect active workers visible to this tenant and explain non-matches."""
+    site_res = await db.execute(select(WorkSite).where(WorkSite.id == job_order.work_site_id))
+    site = site_res.scalar_one()
+    tenant_res = await db.execute(select(Tenant).where(Tenant.id == job_order.tenant_id))
+    tenant = tenant_res.scalar_one()
+
+    tenant_allows_marketplace = bool(tenant.get_setting("use_shared_marketplace", True))
+    allow_marketplace = bool(job_order.include_marketplace and tenant_allows_marketplace)
+
+    workers_res = await db.execute(select(Worker).where(Worker.is_active == True))
+    all_workers = workers_res.scalars().all()
+
+    links_res = await db.execute(
+        select(TenantWorker).where(TenantWorker.tenant_id == job_order.tenant_id)
+    )
+    links_by_worker = {lw.worker_id: lw for lw in links_res.scalars().all()}
+
+    offers_res = await db.execute(
+        select(JobOffer.worker_id).where(JobOffer.job_order_id == job_order.id)
+    )
+    offered_ids = set(offers_res.scalars().all())
+
+    busy_res = await db.execute(
+        select(JobAssignment.worker_id)
+        .join(JobOrder, JobAssignment.job_order_id == JobOrder.id)
+        .where(
+            and_(
+                JobAssignment.status.in_([AssignmentStatus.CONFIRMED, AssignmentStatus.IN_PROGRESS]),
+                JobOrder.start_date <= job_order.end_date,
+                JobOrder.end_date >= job_order.start_date,
+            )
+        )
+    )
+    busy_worker_ids = set(busy_res.scalars().all())
+
+    target_spec = job_order.specialty.strip().upper()
+    job_max_km = float(job_order.max_distance_km) if job_order.max_distance_km is not None else 0.0
+
+    eligible = 0
+    already_offered = 0
+    busy_dates = 0
+    wrong_specialty = 0
+    too_far = 0
+    unavailable = 0
+
+    for w in all_workers:
+        link = links_by_worker.get(w.id)
+        if link and link.status == TenantWorkerStatus.BLOCKED:
+            continue
+
+        is_internal = link is not None and link.status == TenantWorkerStatus.APPROVED
+        if not is_internal:
+            if not allow_marketplace or not w.is_marketplace_visible:
+                continue
+
+        specs = [str(s).strip().upper() for s in (w.specialties or [])]
+        if target_spec not in specs and "GERAL" not in specs:
+            wrong_specialty += 1
+            continue
+
+        if not w.is_available:
+            unavailable += 1
+            continue
+
+        if w.id in offered_ids:
+            already_offered += 1
+            continue
+
+        if w.id in busy_worker_ids:
+            busy_dates += 1
+            continue
+
+        if (
+            not is_internal
+            and job_max_km > 0
+            and w.latitude is not None
+            and w.longitude is not None
+        ):
+            dist_m = haversine_distance_meters(w.latitude, w.longitude, site.latitude, site.longitude)
+            distance_km = round(dist_m / 1000.0, 2)
+            if w.max_distance_km is not None and float(w.max_distance_km) > 0:
+                effective_max_km = min(job_max_km, float(w.max_distance_km))
+            else:
+                effective_max_km = job_max_km
+            if distance_km > effective_max_km:
+                too_far += 1
+                continue
+
+        eligible += 1
+
+    return {
+        "eligible": eligible,
+        "already_offered": already_offered,
+        "busy_dates": busy_dates,
+        "wrong_specialty": wrong_specialty,
+        "too_far": too_far,
+        "unavailable": unavailable,
+        "site_city": site.city,
+        "max_distance_km": job_max_km,
+    }
 
 
 def _format_offer_whatsapp_message(
@@ -168,6 +288,7 @@ async def dispatch_wave(
     db: AsyncSession,
     job_order: JobOrder,
     wave_size: Optional[int] = None,
+    ignore_distance: bool = False,
 ) -> list[JobOffer]:
     if job_order.status in (JobOrderStatus.FILLED, JobOrderStatus.CANCELLED, JobOrderStatus.COMPLETED):
         return []
@@ -180,7 +301,12 @@ async def dispatch_wave(
     size = wave_size or int(tenant.get_setting("wave_size", settings.DEFAULT_WAVE_SIZE))
     ttl_min = int(tenant.get_setting("offer_ttl_minutes", settings.OFFER_TTL_MINUTES))
 
-    candidates = await find_eligible_workers(db, job_order, exclude_already_offered=True)
+    candidates = await find_eligible_workers(
+        db,
+        job_order,
+        exclude_already_offered=True,
+        ignore_distance=ignore_distance,
+    )
     selected = candidates[:size]
     if not selected:
         return []

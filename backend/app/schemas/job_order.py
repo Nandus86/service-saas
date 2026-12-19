@@ -21,7 +21,7 @@ class JobOrderCreate(BaseModel):
     provides_lunch: bool = False
     provides_transport: bool = False
     include_marketplace: bool = True
-    max_distance_km: float = 30.0
+    max_distance_km: float = Field(default=30.0, ge=0, le=5000)
     auto_dispatch: bool = False
 
 

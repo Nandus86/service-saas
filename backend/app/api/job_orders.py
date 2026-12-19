@@ -177,6 +177,7 @@ async def worker_decline_offer(
 @router.get("/{job_id}/candidates")
 async def preview_matching_candidates(
     job_id: UUID,
+    ignore_distance: bool = Query(default=False),
     tenant_id: UUID = Depends(get_required_tenant_id),
     _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER, UserRole.SUPERVISOR)),
     db: AsyncSession = Depends(get_db),
@@ -186,7 +187,7 @@ async def preview_matching_candidates(
     if job is None:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
 
-    candidates = await matching_service.find_eligible_workers(db, job)
+    candidates = await matching_service.find_eligible_workers(db, job, ignore_distance=ignore_distance)
     return [
         {
             "worker_id": str(c.worker.id),
@@ -204,10 +205,26 @@ async def preview_matching_candidates(
     ]
 
 
+@router.get("/{job_id}/diagnostics")
+async def get_matching_diagnostics(
+    job_id: UUID,
+    tenant_id: UUID = Depends(get_required_tenant_id),
+    _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER, UserRole.SUPERVISOR)),
+    db: AsyncSession = Depends(get_db),
+):
+    res = await db.execute(select(JobOrder).where(JobOrder.id == job_id, JobOrder.tenant_id == tenant_id))
+    job = res.scalar_one_or_none()
+    if job is None:
+        raise HTTPException(status_code=404, detail="Serviço não encontrado")
+
+    return await matching_service.diagnose_matching(db, job)
+
+
 @router.post("/{job_id}/dispatch", response_model=list[JobOfferResponse])
 async def dispatch_job_wave(
     job_id: UUID,
     wave_size: Optional[int] = Query(default=None, ge=1, le=50),
+    ignore_distance: bool = Query(default=False),
     tenant_id: UUID = Depends(get_required_tenant_id),
     _: User = Depends(require_role(UserRole.SUPERADMIN, UserRole.TENANT_ADMIN, UserRole.EMPLOYER)),
     db: AsyncSession = Depends(get_db),
@@ -217,7 +234,12 @@ async def dispatch_job_wave(
     if job is None:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
 
-    offers = await matching_service.dispatch_wave(db, job, wave_size=wave_size)
+    offers = await matching_service.dispatch_wave(
+        db,
+        job,
+        wave_size=wave_size,
+        ignore_distance=ignore_distance,
+    )
     return [
         JobOfferResponse(
             id=o.id,

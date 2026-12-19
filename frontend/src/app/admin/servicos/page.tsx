@@ -28,6 +28,17 @@ interface CandidatePreview {
   expected_daily_rate: number;
 }
 
+interface MatchingDiagnostics {
+  eligible: number;
+  already_offered: number;
+  busy_dates: number;
+  wrong_specialty: number;
+  too_far: number;
+  unavailable: number;
+  site_city: string | null;
+  max_distance_km: number;
+}
+
 export default function ServicosPage() {
   const [jobs, setJobs] = useState<JobOrder[]>([]);
   const [sites, setSites] = useState<WorkSite[]>([]);
@@ -50,6 +61,7 @@ export default function ServicosPage() {
   const [endTime, setEndTime] = useState("17:00");
   const [payModel, setPayModel] = useState("DAILY");
   const [payRate, setPayRate] = useState("200");
+  const [maxDistanceKm, setMaxDistanceKm] = useState("30");
   const [includeMarketplace, setIncludeMarketplace] = useState(true);
   const [providesLunch, setProvidesLunch] = useState(true);
   const [providesTransport, setProvidesTransport] = useState(true);
@@ -59,6 +71,7 @@ export default function ServicosPage() {
   const [selectedJob, setSelectedJob] = useState<JobOrder | null>(null);
   const [candidates, setCandidates] = useState<CandidatePreview[]>([]);
   const [offers, setOffers] = useState<JobOffer[]>([]);
+  const [diagnostics, setDiagnostics] = useState<MatchingDiagnostics | null>(null);
 
   // Mediated chat modal
   const [chatAssignment, setChatAssignment] = useState<JobAssignment | null>(null);
@@ -121,6 +134,7 @@ export default function ServicosPage() {
           end_time: `${endTime}:00`,
           pay_model: payModel,
           pay_rate: parseFloat(payRate),
+          max_distance_km: parseFloat(maxDistanceKm) || 0,
           include_marketplace: includeMarketplace,
           provides_lunch: providesLunch,
           provides_transport: providesTransport,
@@ -141,18 +155,21 @@ export default function ServicosPage() {
 
   async function openMatching(job: JobOrder) {
     setSelectedJob(job);
-    const [c, o] = await Promise.all([
+    const [c, o, d] = await Promise.all([
       apiFetch<CandidatePreview[]>(`/api/job-orders/${job.id}/candidates`),
       apiFetch<JobOffer[]>(`/api/job-orders/${job.id}/offers`),
+      apiFetch<MatchingDiagnostics>(`/api/job-orders/${job.id}/diagnostics`),
     ]);
     setCandidates(c);
     setOffers(o);
+    setDiagnostics(d);
   }
 
-  async function dispatchWave(jobId: string) {
+  async function dispatchWave(jobId: string, ignoreDistance = false) {
     setFeedback(null);
     try {
-      const sent = await apiFetch<JobOffer[]>(`/api/job-orders/${jobId}/dispatch`, { method: "POST" });
+      const qs = ignoreDistance ? "?ignore_distance=true" : "";
+      const sent = await apiFetch<JobOffer[]>(`/api/job-orders/${jobId}/dispatch${qs}`, { method: "POST" });
       await loadAll();
       if (sent.length === 0) {
         setFeedback({
@@ -332,7 +349,9 @@ export default function ServicosPage() {
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               >
                 {sites.filter((s) => s.is_active).map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <option key={s.id} value={s.id}>
+                    {s.name}{s.city ? ` (${s.city})` : ""}
+                  </option>
                 ))}
               </select>
             </div>
@@ -409,6 +428,19 @@ export default function ServicosPage() {
               <label className="block text-xs font-semibold text-slate-700 mb-1">Valor (R$)</label>
               <input type="number" required value={payRate} onChange={(e) => setPayRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Raio máx. Marketplace (km)</label>
+              <input
+                type="number"
+                min={0}
+                max={5000}
+                value={maxDistanceKm}
+                onChange={(e) => setMaxDistanceKm(e.target.value)}
+                placeholder="0 = sem limite"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <p className="text-[10px] text-slate-500 mt-1">0 = sem limite • Equipe própria sempre elegível</p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-4 text-sm">
             <label className="flex items-center gap-2">
@@ -462,6 +494,7 @@ export default function ServicosPage() {
               <span>{job.start_date} a {job.end_date}</span>
               <span>{job.start_time.slice(0, 5)} - {job.end_time.slice(0, 5)}</span>
               <span className="font-bold text-slate-800">R$ {job.pay_rate.toFixed(2)} ({job.pay_model})</span>
+              <span>{job.max_distance_km > 0 ? `Raio mkt: ${job.max_distance_km} km` : "Sem limite km"}</span>
             </div>
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
               <button
@@ -506,13 +539,25 @@ export default function ServicosPage() {
               </button>
             </div>
 
-            {!isSupervisor && candidates.length > 0 && selectedJob.status !== "CANCELLED" && selectedJob.status !== "FILLED" && (
-              <button
-                onClick={() => dispatchWave(selectedJob.id)}
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 rounded-lg flex items-center justify-center gap-2"
-              >
-                <Send className="w-4 h-4" /> Disparar Próxima Onda WhatsApp
-              </button>
+            {!isSupervisor && selectedJob.status !== "CANCELLED" && selectedJob.status !== "FILLED" && (candidates.length > 0 || (diagnostics && diagnostics.too_far > 0)) && (
+              <div className="flex flex-wrap gap-2">
+                {candidates.length > 0 && (
+                  <button
+                    onClick={() => dispatchWave(selectedJob.id)}
+                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-3 rounded-lg flex items-center justify-center gap-2"
+                  >
+                    <Send className="w-4 h-4" /> Disparar Próxima Onda WhatsApp
+                  </button>
+                )}
+                {diagnostics && diagnostics.too_far > 0 && (
+                  <button
+                    onClick={() => dispatchWave(selectedJob.id, true)}
+                    className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold py-2.5 px-3 rounded-lg flex items-center justify-center gap-2"
+                  >
+                    <Send className="w-4 h-4" /> Disparar ignorando distância ({diagnostics.too_far})
+                  </button>
+                )}
+              </div>
             )}
 
             <div>
@@ -520,7 +565,38 @@ export default function ServicosPage() {
                 Elegíveis para próxima onda ({candidates.length})
               </h3>
               {candidates.length === 0 ? (
-                <p className="text-sm text-slate-500">Nenhum candidato elegível pendente.</p>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1.5">
+                  <p className="font-semibold">Nenhum candidato elegível encontrado para os critérios atuais.</p>
+                  {diagnostics && (
+                    <ul className="text-xs space-y-0.5 list-disc pl-4">
+                      {diagnostics.too_far > 0 && (
+                        <li>
+                          {diagnostics.too_far} profissional(is) do marketplace fora do raio de {diagnostics.max_distance_km} km
+                          {diagnostics.site_city ? ` da obra em ${diagnostics.site_city}` : ""}.
+                        </li>
+                      )}
+                      {diagnostics.wrong_specialty > 0 && (
+                        <li>{diagnostics.wrong_specialty} profissional(is) com outra especialidade.</li>
+                      )}
+                      {diagnostics.unavailable > 0 && (
+                        <li>{diagnostics.unavailable} profissional(is) marcado(s) como indisponível.</li>
+                      )}
+                      {diagnostics.busy_dates > 0 && (
+                        <li>{diagnostics.busy_dates} profissional(is) já alocado(s) nessas datas.</li>
+                      )}
+                      {diagnostics.already_offered > 0 && (
+                        <li>{diagnostics.already_offered} profissional(is) já recebeu oferta para este serviço.</li>
+                      )}
+                      {diagnostics.too_far === 0 &&
+                        diagnostics.wrong_specialty === 0 &&
+                        diagnostics.unavailable === 0 &&
+                        diagnostics.busy_dates === 0 &&
+                        diagnostics.already_offered === 0 && (
+                          <li>Nenhum trabalhador ativo visível para esta empresa.</li>
+                        )}
+                    </ul>
+                  )}
+                </div>
               ) : (
                 <div className="space-y-2">
                   {candidates.map((c) => (
@@ -528,7 +604,8 @@ export default function ServicosPage() {
                       <div>
                         <p className="font-semibold text-slate-900">{c.full_name}</p>
                         <p className="text-xs text-slate-500">
-                          {c.phone} • Score {c.match_score} • {c.is_internal_team ? "Equipe Própria" : "Marketplace"}
+                          {c.phone} • Score {c.match_score} • {c.is_internal_team ? "Equipe Própria" : "Marketplace"} •{" "}
+                          {c.distance_km != null ? `${c.distance_km} km` : "Sem GPS"}
                         </p>
                       </div>
                       <span className="text-xs font-bold text-amber-700">R$ {c.expected_daily_rate}/dia</span>
