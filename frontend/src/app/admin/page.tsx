@@ -2,7 +2,17 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Building, Users, Briefcase, Clock, AlertTriangle, Wallet, ArrowRight } from "lucide-react";
+import {
+  Building,
+  Users,
+  Briefcase,
+  Clock,
+  AlertTriangle,
+  Wallet,
+  ArrowRight,
+  MessageSquare,
+  Plus,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { JobAssignment, TimeEntry } from "@/types";
 
@@ -16,6 +26,21 @@ interface DashboardSummary {
   open_payroll_amount: number;
 }
 
+const ENTRY_TYPE_LABEL: Record<string, string> = {
+  CHECK_IN: "Entrada",
+  BREAK_START: "Saída Almoço",
+  BREAK_END: "Retorno",
+  CHECK_OUT: "Saída",
+};
+
+const ASSIGNMENT_STATUS_MAP: Record<string, { label: string; cls: string }> = {
+  IN_PROGRESS: { label: "Em Obra", cls: "bg-success-container text-on-success-container" },
+  CONFIRMED: { label: "Confirmado", cls: "bg-surface-container text-on-surface-variant" },
+  COMPLETED: { label: "Concluído", cls: "bg-surface-container-high text-on-surface" },
+  CANCELLED: { label: "Cancelado", cls: "bg-error-container text-on-error-container" },
+  WAITLIST: { label: "Lista Espera", cls: "bg-warning-container text-on-warning-container" },
+};
+
 export default function AdminDashboardPage() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [assignments, setAssignments] = useState<JobAssignment[]>([]);
@@ -23,156 +48,240 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function load() {
-      try {
-        const [sum, assigns, entries] = await Promise.all([
-          apiFetch<DashboardSummary>("/api/dashboard/summary"),
-          apiFetch<JobAssignment[]>("/api/assignments"),
-          apiFetch<TimeEntry[]>("/api/timekeeping/entries?validation_status=PENDING_APPROVAL"),
-        ]);
+    Promise.all([
+      apiFetch<DashboardSummary>("/api/dashboard/summary"),
+      apiFetch<JobAssignment[]>("/api/assignments"),
+      apiFetch<TimeEntry[]>("/api/timekeeping/entries?validation_status=PENDING_APPROVAL"),
+    ])
+      .then(([sum, assigns, entries]) => {
         setSummary(sum);
         setAssignments(assigns.slice(0, 8));
         setPendingEntries(entries);
-      } finally {
-        setLoading(false);
-      }
-    }
-    load();
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   if (loading) {
-    return <p className="text-sm text-slate-500">Carregando indicadores...</p>;
+    return <p className="text-[14px] text-on-surface-variant">Carregando indicadores...</p>;
   }
 
+  const pendingTotal = summary?.pending_punch_approvals ?? 0;
+  const formattedPayroll = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(summary?.open_payroll_amount ?? 0);
+
   const cards = [
-    { label: "Obras Ativas", value: summary?.active_sites ?? 0, icon: Building, color: "text-blue-600 bg-blue-50" },
-    { label: "Equipe Vinculada", value: summary?.team_workers ?? 0, icon: Users, color: "text-emerald-600 bg-emerald-50" },
-    { label: "Vagas em Aberto", value: summary?.open_jobs ?? 0, icon: Briefcase, color: "text-amber-600 bg-amber-50" },
-    { label: "Alocações Ativas", value: summary?.active_assignments ?? 0, icon: Clock, color: "text-indigo-600 bg-indigo-50" },
+    { label: "Obras Ativas", value: summary?.active_sites ?? 0, icon: Building, highlight: false },
+    { label: "Equipe", value: summary?.team_workers ?? 0, icon: Users, highlight: false },
+    { label: "Vagas Abertas", value: summary?.open_jobs ?? 0, icon: Briefcase, highlight: false },
+    { label: "Alocações", value: summary?.active_assignments ?? 0, icon: Clock, highlight: false },
     {
-      label: "Pontos Pendentes",
-      value: summary?.pending_punch_approvals ?? 0,
+      label: "Pendentes",
+      value: pendingTotal,
       icon: AlertTriangle,
-      color: "text-rose-600 bg-rose-50",
+      highlight: pendingTotal > 0,
     },
     {
-      label: "Folha em Aberto",
-      value: `R$ ${(summary?.open_payroll_amount ?? 0).toFixed(2)}`,
+      label: "Folha Aberta",
+      value: formattedPayroll,
       icon: Wallet,
-      color: "text-slate-700 bg-slate-100",
+      highlight: false,
+      compact: true,
     },
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Painel Operacional</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Painel Operacional
+          </h1>
+          <p className="text-[14px] leading-[21px] text-on-surface-variant">
             Acompanhe obras, trabalhadores alocados e batidas de ponto em tempo real.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Link
-            href="/admin/servicos"
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg transition"
-          >
-            + Abrir Serviço
-          </Link>
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/admin/whatsapp"
-            className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm px-4 py-2 rounded-lg transition"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[10px] bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container text-[13px] font-medium whitespace-nowrap transition-colors"
           >
+            <MessageSquare className="w-[18px] h-[18px] text-on-surface-variant" />
             Simulador WhatsApp
           </Link>
+          <Link
+            href="/admin/servicos"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium whitespace-nowrap transition"
+          >
+            <Plus className="w-[18px] h-[18px]" />
+            Abrir Serviço
+          </Link>
         </div>
-      </div>
+      </header>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+      {/* 6-Tile Soft Gray KPI Strip */}
+      <section
+        aria-label="Indicadores do dia"
+        className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 items-stretch"
+      >
         {cards.map((c) => {
           const Icon = c.icon;
           return (
-            <div key={c.label} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
-              <div className={`w-9 h-9 rounded-lg flex items-center justify-center mb-3 ${c.color}`}>
-                <Icon className="w-5 h-5" />
+            <article
+              key={c.label}
+              className={`rounded-2xl border border-outline-variant p-3.5 flex flex-col justify-between gap-2 ${
+                c.highlight ? "bg-surface-container" : "bg-surface-container-low"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-on-surface-variant">{c.label}</span>
+                <Icon
+                  className={`w-[18px] h-[18px] shrink-0 ${
+                    c.highlight ? "text-warning" : "text-on-surface-variant"
+                  }`}
+                />
               </div>
-              <p className="text-xs text-slate-500 font-medium">{c.label}</p>
-              <p className="text-xl font-bold text-slate-900 mt-0.5">{c.value}</p>
-            </div>
+              <p
+                className={`font-semibold text-on-surface tabular-nums ${
+                  c.compact ? "text-[18px] leading-6" : "text-[24px] leading-[30px] tracking-[-0.4px]"
+                }`}
+              >
+                {c.value}
+              </p>
+            </article>
           );
         })}
-      </div>
+      </section>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Pending approvals */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-bold text-slate-900">Pontos Aguardando Aprovação</h2>
-            <Link href="/admin/ponto" className="text-xs text-amber-600 font-semibold flex items-center gap-1">
-              Gerenciar <ArrowRight className="w-3.5 h-3.5" />
+      {/* Asymmetric 2-Column Workspace */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: Pending Punch Approvals */}
+        <article className="lg:col-span-7 bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.2px] text-on-surface">
+                Pontos Aguardando Aprovação
+              </h2>
+              <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-surface-container text-on-surface text-[12px] font-medium tabular-nums">
+                {pendingEntries.length}
+              </span>
+            </div>
+            <Link
+              href="/admin/ponto"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-on-surface-variant hover:text-on-surface whitespace-nowrap"
+            >
+              Gerenciar <ArrowRight className="w-4 h-4" />
             </Link>
-          </div>
+          </header>
+
           {pendingEntries.length === 0 ? (
-            <p className="text-sm text-slate-500">Nenhuma batida fora do raio pendente.</p>
+            <p className="text-[14px] text-on-surface-variant py-4">
+              Nenhuma batida fora do raio pendente.
+            </p>
           ) : (
-            <div className="space-y-3">
-              {pendingEntries.slice(0, 5).map((e) => (
-                <div key={e.id} className="flex items-center justify-between border border-amber-200 bg-amber-50/50 rounded-lg p-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{e.worker_name}</p>
-                    <p className="text-xs text-slate-600">
-                      {e.work_site_name} • {e.entry_type} • {e.validation_reason}
-                    </p>
-                  </div>
-                  <Link href="/admin/ponto" className="text-xs font-bold text-amber-700 hover:underline">
-                    Revisar
-                  </Link>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Active assignments */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-bold text-slate-900">Trabalhadores Escalados</h2>
-            <Link href="/admin/servicos" className="text-xs text-amber-600 font-semibold flex items-center gap-1">
-              Ver serviços <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-          {assignments.length === 0 ? (
-            <p className="text-sm text-slate-500">Nenhum trabalhador escalado ainda.</p>
-          ) : (
-            <div className="space-y-2.5">
-              {assignments.map((a) => (
-                <div key={a.id} className="flex items-center justify-between border border-slate-100 rounded-lg p-3">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {a.worker_name} <span className="text-xs font-normal text-slate-500">({a.specialty})</span>
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {a.work_site_name} • {a.start_time?.slice(0, 5)} às {a.end_time?.slice(0, 5)}
-                    </p>
-                  </div>
-                  <span
-                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
-                      a.status === "IN_PROGRESS"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : a.status === "CONFIRMED"
-                        ? "bg-blue-100 text-blue-700"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
+            <div className="flex flex-col divide-y divide-outline-variant">
+              {pendingEntries.slice(0, 5).map((e) => {
+                const entryLabel = ENTRY_TYPE_LABEL[e.entry_type] || e.entry_type;
+                const timeStr = e.recorded_at
+                  ? new Date(e.recorded_at).toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : "";
+                return (
+                  <div
+                    key={e.id}
+                    className="py-3 flex items-center justify-between gap-3 first:pt-1 last:pb-1"
                   >
-                    {a.status}
-                  </span>
-                </div>
-              ))}
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[14px] font-semibold text-on-surface">
+                          {e.worker_name}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container text-[12px] font-medium tabular-nums">
+                          {entryLabel}
+                          {timeStr ? ` • ${timeStr}` : ""}
+                        </span>
+                      </div>
+                      <p className="text-[14px] text-on-surface-variant tabular-nums truncate">
+                        {e.work_site_name}
+                        {e.validation_reason ? ` • ${e.validation_reason}` : ""}
+                      </p>
+                    </div>
+                    <Link
+                      href="/admin/ponto"
+                      className="px-3 py-1.5 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium shrink-0 transition-colors"
+                    >
+                      Revisar
+                    </Link>
+                  </div>
+                );
+              })}
             </div>
           )}
-        </div>
-      </div>
+        </article>
+
+        {/* Right: Active Assignments */}
+        <article className="lg:col-span-5 bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
+          <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
+            <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.2px] text-on-surface">
+              Trabalhadores Escalados
+            </h2>
+            <Link
+              href="/admin/servicos"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-on-surface-variant hover:text-on-surface whitespace-nowrap"
+            >
+              Ver serviços <ArrowRight className="w-4 h-4" />
+            </Link>
+          </header>
+
+          {assignments.length === 0 ? (
+            <p className="text-[14px] text-on-surface-variant py-4">
+              Nenhum trabalhador escalado ainda.
+            </p>
+          ) : (
+            <div className="flex flex-col divide-y divide-outline-variant">
+              {assignments.map((a) => {
+                const st = ASSIGNMENT_STATUS_MAP[a.status] ?? {
+                  label: a.status,
+                  cls: "bg-surface-container text-on-surface-variant",
+                };
+                return (
+                  <div
+                    key={a.id}
+                    className="py-3 flex items-center justify-between gap-2.5 first:pt-1 last:pb-1"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-on-surface truncate">
+                        {a.worker_name}{" "}
+                        {a.specialty && (
+                          <span className="text-on-surface-variant font-normal">
+                            ({a.specialty})
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[12px] font-medium text-on-surface-variant tabular-nums truncate">
+                        {a.work_site_name}
+                        {a.start_time && a.end_time
+                          ? ` • ${a.start_time.slice(0, 5)} – ${a.end_time.slice(0, 5)}`
+                          : ""}
+                      </p>
+                    </div>
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[12px] font-medium shrink-0 ${st.cls}`}
+                    >
+                      {st.label}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </article>
+      </section>
     </div>
   );
 }

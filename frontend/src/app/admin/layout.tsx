@@ -18,7 +18,7 @@ import {
   X,
   ShieldCheck,
 } from "lucide-react";
-import { clearAuth, getStoredUser, getToken } from "@/lib/api";
+import { apiFetch, clearAuth, getStoredUser, getToken } from "@/lib/api";
 import type { User } from "@/types";
 
 const ALL_NAV_ITEMS = [
@@ -26,7 +26,7 @@ const ALL_NAV_ITEMS = [
   { href: "/admin/obras", label: "Obras & Geofence", icon: Building, supervisorAllowed: true },
   { href: "/admin/trabalhadores", label: "Trabalhadores", icon: Users, supervisorAllowed: true },
   { href: "/admin/servicos", label: "Serviços & Matching", icon: Briefcase, supervisorAllowed: true },
-  { href: "/admin/ponto", label: "Ponto ao Vivo", icon: Clock, supervisorAllowed: true },
+  { href: "/admin/ponto", label: "Ponto ao Vivo", icon: Clock, supervisorAllowed: true, badgeKey: "pending" as const },
   { href: "/admin/financeiro", label: "Financeiro & PDF", icon: Wallet, supervisorAllowed: false },
   { href: "/admin/whatsapp", label: "WhatsApp & Simulador", icon: MessageSquare, supervisorAllowed: true },
   { href: "/admin/configuracoes", label: "Configurações", icon: Settings, supervisorAllowed: false },
@@ -36,6 +36,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [pendingCount, setPendingCount] = useState<number>(0);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
@@ -50,7 +51,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       return;
     }
     queueMicrotask(() => setUser(stored));
-  }, [router]);
+    apiFetch<{ pending_punch_approvals?: number }>("/api/dashboard/summary")
+      .then((sum) => {
+        if (typeof sum.pending_punch_approvals === "number") {
+          setPendingCount(sum.pending_punch_approvals);
+        }
+      })
+      .catch(() => {});
+  }, [router, pathname]);
 
   function handleLogout() {
     clearAuth();
@@ -61,65 +69,77 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isSuperAdmin = user?.role === "SUPERADMIN";
   const navItems = ALL_NAV_ITEMS.filter((i) => !isSupervisor || i.supervisorAllowed);
   const subtitle = isSupervisor
-    ? "Painel do Mestre de Obras"
+    ? "Mestre de Obras"
     : isSuperAdmin
-    ? "SuperAdmin • Modo Empresa"
-    : "Painel do Empregador";
+    ? "SuperAdmin • Empresa"
+    : "Painel Empregador";
 
   return (
-    <div className="min-h-screen flex bg-slate-100">
-      {/* Sidebar Desktop */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-white shrink-0">
-        <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
-            <HardHat className="w-5 h-5" />
+    <div className="min-h-screen flex bg-surface text-on-surface">
+      {/* Quiet Minimalist Sidebar Desktop */}
+      <aside className="hidden lg:flex w-60 bg-surface-container-low border-r border-outline-variant min-h-screen flex-col justify-between shrink-0 p-3">
+        <div className="flex flex-col gap-5">
+          <div className="flex items-center gap-2.5 px-2 py-1">
+            <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <HardHat className="w-[18px] h-[18px]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold leading-5 text-on-surface">ServiceSAAS</p>
+              <p className="text-[12px] font-medium text-on-surface-variant truncate">{subtitle}</p>
+            </div>
           </div>
-          <div>
-            <p className="font-bold text-sm leading-tight">ServiceSAAS</p>
-            <p className="text-[11px] text-slate-400">{subtitle}</p>
-          </div>
+
+          <nav aria-label="Menu principal" className="flex flex-col gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              const showBadge = item.badgeKey === "pending" && pendingCount > 0;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 rounded-[10px] text-[13px] font-medium transition-colors ${
+                    active
+                      ? "bg-primary-container text-on-primary-container"
+                      : "text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </span>
+                  {showBadge && (
+                    <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-surface-container-high text-on-surface text-[12px] font-medium tabular-nums shrink-0">
+                      {pendingCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+            {isSuperAdmin && (
+              <Link
+                href="/superadmin"
+                className="flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13px] font-medium text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors mt-2 border-t border-outline-variant pt-3"
+              >
+                <ShieldCheck className="w-[18px] h-[18px] shrink-0" />
+                Voltar ao SuperAdmin
+              </Link>
+            )}
+          </nav>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
-                  active
-                    ? "bg-amber-500 text-slate-950 font-semibold"
-                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                {item.label}
-              </Link>
-            );
-          })}
-          {isSuperAdmin && (
-            <Link
-              href="/superadmin"
-              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-amber-300 hover:bg-slate-800 transition mt-3 border-t border-slate-800 pt-3"
-            >
-              <ShieldCheck className="w-4 h-4 shrink-0" />
-              Voltar ao SuperAdmin
-            </Link>
-          )}
-        </nav>
-
-        <div className="p-4 border-t border-slate-800">
-          <div className="mb-3">
-            <p className="text-xs font-semibold text-white truncate">{user?.full_name}</p>
-            <p className="text-[11px] text-amber-400 font-medium">{user?.role}</p>
+        <div className="border-t border-outline-variant pt-3 flex flex-col gap-2.5">
+          <div className="px-1">
+            <p className="text-[14px] font-semibold text-on-surface truncate">
+              {user?.full_name || "Carregando..."}
+            </p>
+            <p className="text-[12px] font-medium text-on-surface-variant">{user?.role}</p>
           </div>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold py-2 rounded-lg transition"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium transition-colors cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-4 h-4" />
             Sair
           </button>
         </div>
@@ -128,68 +148,99 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 bg-slate-900 text-white flex flex-col p-4">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="font-bold">ServiceSAAS</p>
-                <p className="text-[10px] text-slate-400">{subtitle}</p>
-              </div>
-              <button onClick={() => setMobileOpen(false)}>
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <nav className="space-y-1 flex-1">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm ${
-                      active ? "bg-amber-500 text-slate-950 font-semibold" : "text-slate-300"
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    {item.label}
-                  </Link>
-                );
-              })}
-              {isSuperAdmin && (
-                <Link
-                  href="/superadmin"
+          <div className="w-64 bg-surface-container-low border-r border-outline-variant text-on-surface flex flex-col justify-between p-4">
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-primary text-on-primary flex items-center justify-center">
+                    <HardHat className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-[14px] font-semibold">ServiceSAAS</p>
+                    <p className="text-[11px] text-on-surface-variant">{subtitle}</p>
+                  </div>
+                </div>
+                <button
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-amber-300"
+                  className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container"
                 >
-                  <ShieldCheck className="w-4 h-4" />
-                  SuperAdmin
-                </Link>
-              )}
-            </nav>
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <nav className="flex flex-col gap-1">
+                {navItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href;
+                  const showBadge = item.badgeKey === "pending" && pendingCount > 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-[10px] text-[13px] font-medium ${
+                        active
+                          ? "bg-primary-container text-on-primary-container"
+                          : "text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon className="w-[18px] h-[18px]" />
+                        {item.label}
+                      </span>
+                      {showBadge && (
+                        <span className="min-w-[20px] h-5 px-1.5 inline-flex items-center justify-center rounded-full bg-surface-container-high text-on-surface text-[12px] tabular-nums">
+                          {pendingCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+                {isSuperAdmin && (
+                  <Link
+                    href="/superadmin"
+                    onClick={() => setMobileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-[10px] text-[13px] font-medium text-on-surface-variant hover:bg-surface-container mt-2 border-t border-outline-variant pt-3"
+                  >
+                    <ShieldCheck className="w-[18px] h-[18px]" />
+                    Voltar ao SuperAdmin
+                  </Link>
+                )}
+              </nav>
+            </div>
             <button
               onClick={handleLogout}
-              className="mt-4 flex items-center justify-center gap-2 bg-slate-800 py-2 rounded-lg text-xs"
+              className="mt-4 inline-flex items-center justify-center gap-1.5 bg-surface-container border border-outline-variant text-on-surface py-2 rounded-[10px] text-[13px] font-medium"
             >
-              <LogOut className="w-3.5 h-3.5" /> Sair
+              <LogOut className="w-4 h-4" /> Sair
             </button>
           </div>
-          <div className="flex-1 bg-black/50" onClick={() => setMobileOpen(false)} />
+          <div className="flex-1 bg-on-surface/25" onClick={() => setMobileOpen(false)} />
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden bg-slate-900 text-white px-4 py-3 flex items-center justify-between">
-          <button onClick={() => setMobileOpen(true)}>
-            <Menu className="w-6 h-6" />
+        <header className="lg:hidden bg-surface-container-low border-b border-outline-variant text-on-surface px-4 py-3 flex items-center justify-between sticky top-0 z-20">
+          <button
+            onClick={() => setMobileOpen(true)}
+            aria-label="Abrir menu"
+            className="p-1 -ml-1 rounded-md text-on-surface-variant hover:bg-surface-container"
+          >
+            <Menu className="w-5 h-5" />
           </button>
-          <span className="font-bold text-sm">{isSupervisor ? "Mestre de Obras" : "ServiceSAAS"}</span>
-          <button onClick={handleLogout} className="text-xs text-amber-400 font-semibold">
+          <span className="font-semibold text-[14px]">
+            {isSupervisor ? "Mestre de Obras" : "ServiceSAAS"}
+          </span>
+          <button
+            onClick={handleLogout}
+            className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+          >
             Sair
           </button>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">{children}</main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1280px] w-full mx-auto">
+          {children}
+        </main>
       </div>
     </div>
   );

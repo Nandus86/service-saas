@@ -39,29 +39,34 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 pb-20 flex flex-col max-w-md mx-auto shadow-xl bg-white">
-      <header className="bg-slate-900 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-20">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center">
-            <HardHat className="w-5 h-5" />
+    <div className="min-h-screen bg-surface text-on-surface pb-20 flex flex-col max-w-md mx-auto border-x border-outline-variant">
+      <header className="bg-surface-container-low border-b border-outline-variant px-5 py-3 flex items-center justify-between sticky top-0 z-20">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+            <HardHat className="w-[18px] h-[18px]" />
           </div>
-          <div>
-            <p className="text-sm font-bold leading-tight">ServiceSAAS</p>
-            <p className="text-[11px] text-slate-300 truncate max-w-[190px]">{user?.full_name}</p>
+          <div className="min-w-0">
+            <p className="text-[14px] font-semibold leading-5 text-on-surface">ServiceSAAS</p>
+            <p className="text-[12px] font-medium text-on-surface-variant truncate max-w-[190px]">
+              {user?.full_name || "Trabalhador"}
+            </p>
           </div>
         </div>
         <button
           onClick={logout}
-          className="text-xs text-slate-300 hover:text-white flex items-center gap-1"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[12px] font-medium cursor-pointer shrink-0 transition-colors"
         >
-          <LogOut className="w-4 h-4" /> Sair
+          <LogOut className="w-3.5 h-3.5" /> Sair
         </button>
       </header>
 
-      <main className="flex-1 p-4 bg-slate-50">{children}</main>
+      <main className="flex-1 p-3 bg-surface">{children}</main>
 
       {/* Fixed bottom mobile navigation */}
-      <nav className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white border-t border-slate-200 grid grid-cols-4 z-30">
+      <nav
+        aria-label="Navegação do trabalhador"
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-surface-container-low border-t border-outline-variant grid grid-cols-4 z-30"
+      >
         {WORKER_TABS.map((t) => {
           const Icon = t.icon;
           const active = pathname === t.href;
@@ -69,11 +74,13 @@ export default function WorkerLayout({ children }: { children: React.ReactNode }
             <Link
               key={t.href}
               href={t.href}
-              className={`py-2.5 flex flex-col items-center justify-center gap-1 text-[11px] font-semibold ${
-                active ? "text-amber-600" : "text-slate-500"
+              className={`py-2.5 flex flex-col items-center justify-center gap-1 text-[12px] font-medium transition-colors ${
+                active
+                  ? "text-primary font-semibold"
+                  : "text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              <Icon className="w-5 h-5" />
+              <Icon className="w-[22px] h-[22px]" />
               {t.label}
             </Link>
           );

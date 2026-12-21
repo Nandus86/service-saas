@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { HardHat } from "lucide-react";
 import { getStoredUser, getToken, homeRouteForRole } from "@/lib/api";
 
 export default function HomePage() {
@@ -18,12 +19,12 @@ export default function HomePage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white">
+    <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface">
       <div className="flex flex-col items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-amber-500 flex items-center justify-center font-black text-slate-950 text-xl">
-          S
+        <div className="w-11 h-11 rounded-xl bg-primary text-on-primary flex items-center justify-center">
+          <HardHat className="w-6 h-6" />
         </div>
-        <p className="text-sm text-slate-300">Carregando ServiceSAAS...</p>
+        <p className="text-sm font-medium text-on-surface-variant">Carregando ServiceSAAS...</p>
       </div>
     </div>
   );
