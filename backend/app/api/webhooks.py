@@ -19,6 +19,7 @@ async def receive_whatsmeow_webhook(
     request: Request,
     x_webhook_signature: str | None = Header(default=None, alias="X-Webhook-Signature"),
     x_webhook_timestamp: str | None = Header(default=None, alias="X-Webhook-Timestamp"),
+    x_webhook_event: str | None = Header(default=None, alias="X-Webhook-Event"),
     db: AsyncSession = Depends(get_db),
 ):
     raw_body = await request.body()
@@ -38,6 +39,9 @@ async def receive_whatsmeow_webhook(
         )
         if not ok:
             raise HTTPException(status_code=401, detail="Assinatura HMAC do webhook inválida")
+
+    if x_webhook_event and x_webhook_event.strip().lower() not in ("messages", "message"):
+        return {"status": "ignored", "event": x_webhook_event}
 
     payload = await request.json()
     incoming = parse_whatsmeow_webhook(payload)

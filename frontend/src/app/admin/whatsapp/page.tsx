@@ -1,7 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Send, MapPin, Plus, Smartphone, Trash2, PlugZap, RotateCcw, Camera } from "lucide-react";
+import {
+  Send,
+  MapPin,
+  Plus,
+  Smartphone,
+  Trash2,
+  PlugZap,
+  RotateCcw,
+  Camera,
+  QrCode,
+  Webhook,
+  Unplug,
+  RefreshCw,
+  X,
+} from "lucide-react";
 import { apiFetch, getStoredUser } from "@/lib/api";
 import type { ChatMessage, WhatsAppInstance, WorkSite } from "@/types";
 
@@ -16,10 +30,19 @@ export default function WhatsAppAdminPage() {
   // New instance form
   const [name, setName] = useState("");
   const [provider, setProvider] = useState("WHATSMEOW");
-  const [baseUrl, setBaseUrl] = useState("http://localhost:8080");
+  const [baseUrl, setBaseUrl] = useState("https://proposta-apiwm.yhlnt1.easypanel.host");
   const [instanceKey, setInstanceKey] = useState("");
   const [apiToken, setApiToken] = useState("");
   const [webhookSecret, setWebhookSecret] = useState("");
+
+  // QR / Pairing modal
+  const [pairingInst, setPairingInst] = useState<WhatsAppInstance | null>(null);
+  const [pairingQr, setPairingQr] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [pairingStatus, setPairingStatus] = useState<string>("DISCONNECTED");
+  const [pairingDetail, setPairingDetail] = useState<string>("");
+  const [pairingPhone, setPairingPhone] = useState<string>("");
+  const [pairingBusy, setPairingBusy] = useState<boolean>(false);
 
   // Simulator
   const [simPhone, setSimPhone] = useState("5511999990001");
@@ -89,14 +112,88 @@ export default function WhatsAppAdminPage() {
   async function handleTestInstance(id: string) {
     setFeedback(null);
     try {
-      const res = await apiFetch<{ status: string; detail: string }>(
-        `/api/whatsapp/instances/${id}/test`,
-        { method: "POST" }
-      );
+      const res = await apiFetch<{
+        status: string;
+        detail: string;
+        qrcode?: string | null;
+        paircode?: string | null;
+      }>(`/api/whatsapp/instances/${id}/test`, { method: "POST" });
       setFeedback({ ok: res.status === "CONNECTED", msg: `${res.status}: ${res.detail}` });
       await loadInstances();
+      return res;
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao testar conexão" });
+      return null;
+    }
+  }
+
+  async function handleConnectInstance(inst: WhatsAppInstance, phone?: string) {
+    setPairingInst(inst);
+    setPairingBusy(true);
+    setPairingDetail("Solicitando sessão no WhatsMeow Basileia...");
+    try {
+      const res = await apiFetch<{
+        status: string;
+        detail: string;
+        qrcode?: string | null;
+        paircode?: string | null;
+      }>(`/api/whatsapp/instances/${inst.id}/connect`, {
+        method: "POST",
+        body: JSON.stringify({ phone: phone?.trim() || null }),
+      });
+      setPairingStatus(res.status);
+      setPairingDetail(res.detail);
+      setPairingQr(res.qrcode ?? null);
+      setPairingCode(res.paircode ?? null);
+      await loadInstances();
+    } catch (err) {
+      setPairingDetail(err instanceof Error ? err.message : "Falha ao solicitar pareamento");
+    } finally {
+      setPairingBusy(false);
+    }
+  }
+
+  async function handleRefreshPairingStatus() {
+    if (!pairingInst) return;
+    setPairingBusy(true);
+    const res = await handleTestInstance(pairingInst.id);
+    if (res) {
+      setPairingStatus(res.status);
+      setPairingDetail(res.detail);
+      if (res.qrcode) setPairingQr(res.qrcode);
+      if (res.paircode) setPairingCode(res.paircode);
+      if (res.status === "CONNECTED") {
+        setPairingQr(null);
+        setPairingCode(null);
+      }
+    }
+    setPairingBusy(false);
+  }
+
+  async function handleDisconnectInstance(id: string) {
+    setFeedback(null);
+    try {
+      const res = await apiFetch<{ status: string; detail: string }>(
+        `/api/whatsapp/instances/${id}/disconnect`,
+        { method: "POST" }
+      );
+      setFeedback({ ok: true, msg: res.detail });
+      await loadInstances();
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao desconectar" });
+    }
+  }
+
+  async function handleSyncWebhook(id: string) {
+    setFeedback(null);
+    try {
+      const res = await apiFetch<{ status: string; webhook_url: string }>(
+        `/api/whatsapp/instances/${id}/sync-webhook`,
+        { method: "POST" }
+      );
+      setFeedback({ ok: true, msg: `Webhook sincronizado: ${res.webhook_url}` });
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao sincronizar webhook" });
     }
   }
 
@@ -218,7 +315,7 @@ export default function WhatsAppAdminPage() {
             <option value="MOCK">Simulador Local (MOCK)</option>
           </select>
           <input required placeholder="Instance Key / ID" value={instanceKey} onChange={(e) => setInstanceKey(e.target.value)} className={inputCls} />
-          <input placeholder="Base URL (ex: http://localhost:8080)" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} className={inputCls} />
+          <input placeholder="Base URL (ex: https://proposta-apiwm.yhlnt1.easypanel.host)" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} className={inputCls} />
           <input placeholder="API Token" value={apiToken} onChange={(e) => setApiToken(e.target.value)} className={inputCls} />
           <input placeholder="Webhook Secret (HMAC)" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} className={inputCls} />
           <button
@@ -252,19 +349,45 @@ export default function WhatsAppAdminPage() {
                   className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full shrink-0 ${
                     inst.status === "CONNECTED"
                       ? "bg-success-container text-on-success-container"
-                      : "bg-warning-container text-on-warning-container"
+                      : inst.status === "ERROR"
+                        ? "bg-error-container text-on-error-container"
+                        : "bg-warning-container text-on-warning-container"
                   }`}
                 >
                   {inst.status}
                 </span>
               </div>
-              <div className="flex gap-2 pt-3 border-t border-outline-variant">
+              <div className="flex flex-wrap gap-2 pt-3 border-t border-outline-variant">
+                {inst.provider === "WHATSMEOW" && inst.status !== "CONNECTED" && (
+                  <button
+                    onClick={() => handleConnectInstance(inst)}
+                    className="flex-1 min-w-[140px] text-[12px] font-medium bg-primary hover:opacity-95 text-on-primary py-1.5 px-3 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-opacity"
+                  >
+                    <QrCode className="w-3.5 h-3.5" /> Conectar / QR Code
+                  </button>
+                )}
+                {inst.provider === "WHATSMEOW" && (
+                  <button
+                    onClick={() => handleSyncWebhook(inst.id)}
+                    className="text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 px-3 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                  >
+                    <Webhook className="w-3.5 h-3.5" /> Webhook
+                  </button>
+                )}
                 <button
                   onClick={() => handleTestInstance(inst.id)}
-                  className="flex-1 text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                  className="text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 px-3 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
-                  <PlugZap className="w-3.5 h-3.5" /> Testar Conexão
+                  <PlugZap className="w-3.5 h-3.5" /> Testar
                 </button>
+                {inst.provider === "WHATSMEOW" && inst.status === "CONNECTED" && (
+                  <button
+                    onClick={() => handleDisconnectInstance(inst.id)}
+                    className="text-[12px] font-medium bg-warning-container hover:opacity-90 text-on-warning-container px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
+                  >
+                    <Unplug className="w-3.5 h-3.5" /> Desconectar
+                  </button>
+                )}
                 <button
                   onClick={() => handleDeleteInstance(inst.id)}
                   className="text-[12px] font-medium bg-error-container hover:opacity-90 text-on-error-container px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
@@ -428,6 +551,124 @@ export default function WhatsAppAdminPage() {
           </form>
         </div>
       </section>
+
+      {/* QR Code / Pairing Code Modal */}
+      {pairingInst && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          onClick={() => setPairingInst(null)}
+        >
+          <div
+            className="glass-card w-full max-w-md rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[18px] font-semibold text-on-surface">
+                  Parear WhatsApp
+                </h2>
+                <p className="text-[12px] text-on-surface-variant">
+                  {pairingInst.name} • key: <code>{pairingInst.instance_key}</code>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPairingInst(null)}
+                className="p-1.5 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant hover:text-on-surface cursor-pointer"
+                aria-label="Fechar modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-outline-variant bg-surface-container px-3.5 py-2.5">
+              <span className="text-[12px] text-on-surface-variant">{pairingDetail}</span>
+              <span
+                className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full shrink-0 ${
+                  pairingStatus === "CONNECTED"
+                    ? "bg-success-container text-on-success-container"
+                    : "bg-warning-container text-on-warning-container"
+                }`}
+              >
+                {pairingStatus}
+              </span>
+            </div>
+
+            {pairingQr ? (
+              <div className="flex flex-col items-center gap-2 rounded-xl border border-outline-variant bg-white p-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pairingQr}
+                  alt="QR Code para pareamento WhatsApp"
+                  className="w-60 h-60 object-contain"
+                />
+                <p className="text-[11px] text-neutral-600 text-center">
+                  Abra o WhatsApp &rarr; Aparelhos conectados &rarr; Conectar um aparelho.
+                </p>
+              </div>
+            ) : pairingCode ? (
+              <div className="flex flex-col items-center gap-1 rounded-xl border border-outline-variant bg-surface-container p-5">
+                <span className="text-[12px] text-on-surface-variant">Código de pareamento</span>
+                <span className="text-[28px] font-semibold tracking-[0.2em] text-on-surface tabular-nums">
+                  {pairingCode}
+                </span>
+                <span className="text-[11px] text-on-surface-variant text-center mt-1">
+                  No WhatsApp, escolha &quot;Conectar com número de telefone&quot; e digite este código.
+                </span>
+              </div>
+            ) : pairingStatus === "CONNECTED" ? (
+              <div className="rounded-xl border border-outline-variant bg-success-container text-on-success-container p-4 text-[13px] font-medium text-center">
+                Aparelho conectado e pronto para enviar e receber mensagens reais!
+              </div>
+            ) : (
+              <div className="rounded-xl border border-outline-variant bg-surface-container p-6 text-[13px] text-on-surface-variant text-center">
+                {pairingBusy ? "Gerando QR Code..." : "Nenhum QR Code retornado ainda. Tente novamente ou informe o número para código de pareamento."}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 pt-2 border-t border-outline-variant">
+              <label className="text-[12px] font-medium text-on-surface-variant">
+                Ou gerar código por telefone (com DDI, ex: 5547999999999)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  value={pairingPhone}
+                  onChange={(e) => setPairingPhone(e.target.value)}
+                  placeholder="5547999999999"
+                  className={`flex-1 tabular-nums ${inputCls}`}
+                />
+                <button
+                  type="button"
+                  disabled={pairingBusy || !pairingPhone.trim()}
+                  onClick={() => handleConnectInstance(pairingInst, pairingPhone)}
+                  className="px-3 py-2 rounded-[10px] bg-surface-container border border-outline-variant hover:bg-surface-container-high disabled:opacity-50 text-[12px] font-medium text-on-surface cursor-pointer"
+                >
+                  Gerar Código
+                </button>
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={pairingBusy}
+                onClick={() => handleConnectInstance(pairingInst)}
+                className="flex-1 py-2 rounded-[10px] bg-surface-container border border-outline-variant hover:bg-surface-container-high disabled:opacity-50 text-[12px] font-medium text-on-surface flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5" /> Novo QR Code
+              </button>
+              <button
+                type="button"
+                disabled={pairingBusy}
+                onClick={handleRefreshPairingStatus}
+                className="flex-1 py-2 rounded-[10px] bg-primary hover:opacity-95 disabled:opacity-50 text-[12px] font-medium text-on-primary flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${pairingBusy ? "animate-spin" : ""}`} /> Atualizar Status
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -156,3 +156,53 @@ async def test_whatsmeow_webhook_signature_and_bot_flows(client):
     # Worker sends free-text message -> routed into assignment chat
     chat = await send_signed({"phone": phone, "text": "Cheguei no portão lateral"})
     assert "encaminhada" in chat.json()["replies"][0].lower()
+
+    # BasileAPI v0.0.8 native webhook format: non-message event is ignored
+    conn_evt = await send_signed(
+        {
+            "EventType": "connection.update",
+            "instanceName": "inst-bot",
+            "state": "connected",
+        }
+    )
+    assert conn_evt.status_code == 200
+    assert conn_evt.json()["status"] == "ignored"
+
+    # BasileAPI v0.0.8 native webhook format: group message is ignored
+    grp_evt = await send_signed(
+        {
+            "EventType": "messages",
+            "chat": {"wa_chatid": "120363000000000@g.us", "wa_isGroup": True},
+            "message": {
+                "messageid": "grp-1",
+                "chatid": "120363000000000@g.us",
+                "sender_pn": f"{phone}@s.whatsapp.net",
+                "isGroup": True,
+                "fromMe": False,
+                "type": "text",
+                "text": "MENU",
+            },
+        }
+    )
+    assert grp_evt.status_code == 200
+    assert grp_evt.json()["status"] == "ignored"
+
+    # BasileAPI v0.0.8 native webhook format: direct message with @lid chatid resolves sender_pn
+    bapi_msg = await send_signed(
+        {
+            "EventType": "messages",
+            "chat": {"wa_chatid": "998877665544@lid", "wa_isGroup": False},
+            "message": {
+                "messageid": "msg-bapi-1",
+                "chatid": "998877665544@lid",
+                "sender_pn": f"{phone}@s.whatsapp.net",
+                "isGroup": False,
+                "fromMe": False,
+                "type": "text",
+                "text": "MENU",
+            },
+        }
+    )
+    assert bapi_msg.status_code == 200
+    assert bapi_msg.json()["status"] == "processed"
+    assert len(bapi_msg.json()["replies"]) >= 1

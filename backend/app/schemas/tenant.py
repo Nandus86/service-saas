@@ -74,6 +74,10 @@ class SimulatorResetRequest(BaseModel):
     phone: str
 
 
+class WhatsAppConnectRequest(BaseModel):
+    phone: Optional[str] = None
+
+
 class TenantUserCreate(BaseModel):
     full_name: str = Field(min_length=2, max_length=255)
     email: str = Field(min_length=5, max_length=255)
