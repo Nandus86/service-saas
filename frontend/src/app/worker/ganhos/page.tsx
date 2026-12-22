@@ -53,6 +53,11 @@ export default function WorkerGanhosPage() {
                     {s.work_date} • {Math.floor(s.worked_minutes / 60)}h
                     {String(s.worked_minutes % 60).padStart(2, "0")} trabalhadas
                   </p>
+                  {s.overtime_minutes > 0 && (
+                    <span className="inline-block mt-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container border border-outline-variant text-on-surface tabular-nums">
+                      +{Math.floor(s.overtime_minutes / 60)}h{String(s.overtime_minutes % 60).padStart(2, "0")} extras • R$ {s.overtime_amount.toFixed(2)}
+                    </span>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="font-semibold text-[14px] text-on-surface tabular-nums">

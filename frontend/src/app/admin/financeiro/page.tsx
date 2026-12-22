@@ -19,6 +19,8 @@ export default function FinanceiroPage() {
   const [adjusting, setAdjusting] = useState<WorkdaySummary | null>(null);
   const [bonusAmount, setBonusAmount] = useState("0");
   const [deductionAmount, setDeductionAmount] = useState("0");
+  const [otHoursAdjust, setOtHoursAdjust] = useState("0");
+  const [otMultAdjust, setOtMultAdjust] = useState("1.5");
   const [adjustNotes, setAdjustNotes] = useState("");
 
   function buildQuery() {
@@ -91,6 +93,8 @@ export default function FinanceiroPage() {
     setAdjusting(s);
     setBonusAmount(String(s.bonus_amount || 0));
     setDeductionAmount(String(s.deduction_amount || 0));
+    setOtHoursAdjust(String(((s.overtime_minutes || 0) / 60).toFixed(2).replace(/\.00$/, "")));
+    setOtMultAdjust("1.5");
     setAdjustNotes(s.notes || "");
   }
 
@@ -98,17 +102,20 @@ export default function FinanceiroPage() {
     e.preventDefault();
     if (!adjusting) return;
     setFeedback(null);
+    const overtimeMinutes = Math.max(0, Math.round((parseFloat(otHoursAdjust.replace(",", ".")) || 0) * 60));
     try {
       await apiFetch(`/api/finance/summaries/${adjusting.id}`, {
         method: "PATCH",
         body: JSON.stringify({
           bonus_amount: parseFloat(bonusAmount) || 0,
           deduction_amount: parseFloat(deductionAmount) || 0,
+          overtime_minutes: overtimeMinutes,
+          overtime_multiplier: parseFloat(otMultAdjust) || 1.5,
           notes: adjustNotes || null,
         }),
       });
       setAdjusting(null);
-      setFeedback({ ok: true, msg: "Ajuste salvo e total recalculado!" });
+      setFeedback({ ok: true, msg: "Ajuste e horas extras salvos e total recalculado!" });
       await load();
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao ajustar valor" });
@@ -135,6 +142,8 @@ export default function FinanceiroPage() {
   const totalPaid = summaries
     .filter((s) => s.payment_status === "PAID")
     .reduce((acc, s) => acc + s.total_amount, 0);
+  const totalOtMin = summaries.reduce((acc, s) => acc + (s.overtime_minutes || 0), 0);
+  const totalOtAmount = summaries.reduce((acc, s) => acc + (s.overtime_amount || 0), 0);
 
   const inputCls =
     "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
@@ -149,6 +158,14 @@ export default function FinanceiroPage() {
           <p className="text-[14px] text-on-surface-variant tabular-nums">
             Em aberto: <strong className="text-on-surface">R$ {totalOpen.toFixed(2)}</strong> • Pago:{" "}
             <strong className="text-success">R$ {totalPaid.toFixed(2)}</strong>
+            {totalOtMin > 0 && (
+              <>
+                {" "}• Extras:{" "}
+                <strong className="text-on-surface">
+                  {Math.floor(totalOtMin / 60)}h{String(totalOtMin % 60).padStart(2, "0")} (R$ {totalOtAmount.toFixed(2)})
+                </strong>
+              </>
+            )}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -252,6 +269,7 @@ export default function FinanceiroPage() {
               <th className="px-4 py-3">Trabalhador / PIX</th>
               <th className="px-4 py-3">Obra</th>
               <th className="px-4 py-3">Horas</th>
+              <th className="px-4 py-3">Horas Extras</th>
               <th className="px-4 py-3">Ajustes</th>
               <th className="px-4 py-3">Total</th>
               <th className="px-4 py-3">Status</th>
@@ -261,7 +279,7 @@ export default function FinanceiroPage() {
           <tbody className="divide-y divide-outline-variant">
             {summaries.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-[14px] text-on-surface-variant">
+                <td colSpan={10} className="px-4 py-8 text-center text-[14px] text-on-surface-variant">
                   Nenhum fechamento encontrado.
                 </td>
               </tr>
@@ -286,6 +304,16 @@ export default function FinanceiroPage() {
                   <td className="px-4 py-3 text-on-surface-variant">{s.work_site_name}</td>
                   <td className="px-4 py-3 text-on-surface-variant tabular-nums">
                     {Math.floor(s.worked_minutes / 60)}h{String(s.worked_minutes % 60).padStart(2, "0")}
+                  </td>
+                  <td className="px-4 py-3 text-[12px] text-on-surface-variant tabular-nums">
+                    {(s.overtime_minutes || 0) > 0 ? (
+                      <span className="font-medium text-on-surface">
+                        {Math.floor(s.overtime_minutes / 60)}h{String(s.overtime_minutes % 60).padStart(2, "0")}{" "}
+                        <span className="text-success">(+R$ {s.overtime_amount.toFixed(2)})</span>
+                      </span>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td className="px-4 py-3 text-[12px] text-on-surface-variant tabular-nums">
                     {s.bonus_amount > 0 && (
@@ -369,6 +397,26 @@ export default function FinanceiroPage() {
                   onChange={(e) => setDeductionAmount(e.target.value)}
                   className={`${inputCls} tabular-nums`}
                 />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Horas Extras (h)</span>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="12"
+                  value={otHoursAdjust}
+                  onChange={(e) => setOtHoursAdjust(e.target.value)}
+                  className={`${inputCls} tabular-nums`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Adicional HE</span>
+                <select value={otMultAdjust} onChange={(e) => setOtMultAdjust(e.target.value)} className={inputCls}>
+                  <option value="1.5">1.5x (+50%)</option>
+                  <option value="2.0">2.0x (+100%)</option>
+                  <option value="1.0">1.0x (simples)</option>
+                </select>
               </label>
             </div>
             <label className="flex flex-col gap-1">

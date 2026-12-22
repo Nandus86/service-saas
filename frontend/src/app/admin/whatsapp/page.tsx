@@ -299,6 +299,8 @@ export default function WhatsAppAdminPage() {
               value={simPhone}
               className="rounded-[10px] border border-outline-variant px-2.5 py-1.5 text-[12px] text-on-surface bg-surface-container-low font-medium focus:border-primary focus:outline-none"
             >
+              <option value="5511988880002">Mestre Roberto — Encarregado (5511988880002)</option>
+              <option value="5511988880001">Carlos Gestor (5511988880001)</option>
               <option value="5511999990001">João Pedreiro (5511999990001)</option>
               <option value="5511999990002">Lucas Servente (5511999990002)</option>
               <option value="5511988881234">Novo Cadastro (5511988881234)</option>
@@ -350,7 +352,7 @@ export default function WhatsAppAdminPage() {
 
         <div className="p-3.5 bg-surface-container border-t border-outline-variant flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-1.5 items-center">
-            {["Oi", "MENU", "1", "2", "3", "PONTO", "VAGAS", "GANHOS", "CONFIRMAR", "CANCELAR"].map((cmd) => (
+            {["Oi", "MENU", "1", "2", "3", "PONTO", "EQUIPE", "AVALIAR", "EXTRA", "VAGAS", "GANHOS", "CONFIRMAR", "CANCELAR"].map((cmd) => (
               <button
                 key={cmd}
                 type="button"

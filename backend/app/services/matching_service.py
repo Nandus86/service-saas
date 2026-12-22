@@ -121,12 +121,17 @@ async def find_eligible_workers(
                 if distance_km > effective_max_km:
                     continue
 
-        # Composite match score (0..100+)
-        score = 50.0
+        # Performance & behavior match score — always prioritizes top-rated, punctual workers
+        rating_avg = float(w.rating_avg or 5.0)
+        rating_count = int(w.rating_count or 0)
+        score = 20.0
         if is_internal:
-            score += 20.0
-        score += float(w.rating_avg or 5.0) * 5.0
-        score += (float(w.punctuality_score or 100.0) / 100.0) * 15.0
+            score += 15.0
+        score += rating_avg * 8.0  # up to 40 pts (quality & behavior history)
+        score += (float(w.punctuality_score or 100.0) / 100.0) * 25.0  # up to 25 pts
+        score += min(5.0, float(rating_count) * 1.0)  # track-record bonus
+        if rating_count >= 1 and rating_avg < 3.0:
+            score -= 20.0  # penalize low-rated workers so better ones are always selected first
         if distance_km is not None:
             score += max(0.0, 15.0 - distance_km * 0.5)
 

@@ -14,6 +14,8 @@ export default function ConfiguracoesPage() {
   const [lateTolerance, setLateTolerance] = useState("15");
   const [waveSize, setWaveSize] = useState("5");
   const [offerTtl, setOfferTtl] = useState("60");
+  const [allowOvertime, setAllowOvertime] = useState(true);
+  const [overtimeMultiplier, setOvertimeMultiplier] = useState("1.5");
   const [useMarketplace, setUseMarketplace] = useState(true);
   const [allowDirectContact, setAllowDirectContact] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
@@ -46,6 +48,8 @@ export default function ConfiguracoesPage() {
       setLateTolerance(String(s.late_tolerance_minutes ?? 15));
       setWaveSize(String(s.wave_size ?? 5));
       setOfferTtl(String(s.offer_ttl_minutes ?? 60));
+      setAllowOvertime(Boolean(s.allow_overtime ?? true));
+      setOvertimeMultiplier(String(s.overtime_multiplier ?? 1.5));
       setUseMarketplace(Boolean(s.use_shared_marketplace ?? true));
       setAllowDirectContact(Boolean(s.allow_direct_contact_after_accept ?? false));
       setStaff(users);
@@ -67,6 +71,8 @@ export default function ConfiguracoesPage() {
             late_tolerance_minutes: parseInt(lateTolerance, 10),
             wave_size: parseInt(waveSize, 10),
             offer_ttl_minutes: parseInt(offerTtl, 10),
+            allow_overtime: allowOvertime,
+            overtime_multiplier: parseFloat(overtimeMultiplier) || 1.5,
             use_shared_marketplace: useMarketplace,
             allow_direct_contact_after_accept: allowDirectContact,
           },
@@ -167,9 +173,21 @@ export default function ConfiguracoesPage() {
             <span className="text-[13px] font-medium text-on-surface">Validade do Convite (min)</span>
             <input type="number" min={5} value={offerTtl} onChange={(e) => setOfferTtl(e.target.value)} className={`${inputCls} tabular-nums`} />
           </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Multiplicador de Hora Extra</span>
+            <select value={overtimeMultiplier} onChange={(e) => setOvertimeMultiplier(e.target.value)} className={inputCls}>
+              <option value="1.5">1.5x (+50% padrão)</option>
+              <option value="2.0">2.0x (+100% domingos/feriados)</option>
+              <option value="1.0">1.0x (hora simples)</option>
+            </select>
+          </label>
         </div>
 
         <div className="flex flex-col gap-2.5 bg-surface-container border border-outline-variant rounded-xl p-4 text-[13px] text-on-surface">
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" checked={allowOvertime} onChange={(e) => setAllowOvertime(e.target.checked)} className="accent-primary w-4 h-4" />
+            Permitir contabilização e pagamento automático de horas extras
+          </label>
           <label className="flex items-center gap-2.5 cursor-pointer">
             <input type="checkbox" checked={requireSelfie} onChange={(e) => setRequireSelfie(e.target.checked)} className="accent-primary w-4 h-4" />
             Exigir selfie ao bater ponto por padrão

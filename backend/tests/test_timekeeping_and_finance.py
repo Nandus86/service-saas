@@ -1,5 +1,5 @@
 """Tests for geofence validation, 4-punch workday calculation, approvals, and PDF/CSV finance exports."""
-from datetime import date, datetime, time
+from datetime import datetime, time, timezone
 import pytest
 
 
@@ -47,7 +47,7 @@ async def test_geofence_punch_workday_summary_and_exports(client):
         )
     ).json()
 
-    today = date.today()
+    today = datetime.now(timezone.utc).date()
     job = (
         await client.post(
             "/api/job-orders",

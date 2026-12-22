@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import get_current_user, get_required_tenant_id, require_role
 from app.database import get_db
+from app.models.job_assignment import JobAssignment
 from app.models.tenant import Tenant
 from app.models.user import User, UserRole
 from app.models.work_site import WorkSite
@@ -25,6 +26,7 @@ from app.services.finance_service import (
     generate_timesheet_pdf,
     mark_summaries_paid,
 )
+from app.services.geofence_service import recalculate_workday_summary
 
 router = APIRouter()
 
@@ -128,10 +130,23 @@ async def adjust_summary(
     if payload.notes is not None:
         summary.notes = payload.notes
 
-    summary.total_amount = round(
-        summary.base_amount + summary.overtime_amount + (summary.bonus_amount or 0.0) - (summary.deduction_amount or 0.0),
-        2,
-    )
+    if payload.overtime_minutes is not None:
+        summary.manual_overtime_minutes = payload.overtime_minutes
+        await db.flush()
+        assign = (
+            await db.execute(select(JobAssignment).where(JobAssignment.id == summary.assignment_id))
+        ).scalar_one()
+        await recalculate_workday_summary(
+            db,
+            assign,
+            summary.work_date,
+            overtime_multiplier_override=payload.overtime_multiplier,
+        )
+    else:
+        summary.total_amount = round(
+            summary.base_amount + summary.overtime_amount + (summary.bonus_amount or 0.0) - (summary.deduction_amount or 0.0),
+            2,
+        )
     await db.commit()
     await db.refresh(summary)
 

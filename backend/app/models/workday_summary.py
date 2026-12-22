@@ -46,6 +46,7 @@ class WorkdaySummary(Base):
     break_minutes = Column(Integer, default=0, nullable=False)
     late_minutes = Column(Integer, default=0, nullable=False)
     overtime_minutes = Column(Integer, default=0, nullable=False)
+    manual_overtime_minutes = Column(Integer, default=0, nullable=False)
 
     base_amount = Column(Float, default=0.0, nullable=False)
     overtime_amount = Column(Float, default=0.0, nullable=False)

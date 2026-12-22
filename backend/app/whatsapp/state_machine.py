@@ -1,5 +1,6 @@
 """WhatsApp Conversational State Machine (Onboarding, Offers, Confirmations, Punch Clock, Chat)."""
 import logging
+import re
 from typing import Optional
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from app.models.job_assignment import AssignmentStatus, JobAssignment
 from app.models.job_offer import JobOffer, OfferStatus
 from app.models.job_order import JobOrder
 from app.models.message import Message
+from app.models.review import Review
 from app.models.tenant import Tenant
 from app.models.time_entry import TimeEntry, TimeEntrySource, TimeEntryType
 from app.models.user import User, UserRole
@@ -20,7 +22,7 @@ from app.models.worker import TenantWorker, TenantWorkerStatus, Worker
 from app.models.workday_summary import WorkdaySummary
 from app.redis_client import redis_client
 from app.services import matching_service
-from app.services.geofence_service import record_time_entry
+from app.services.geofence_service import record_manual_overtime, record_time_entry
 from app.whatsapp.base import IncomingWhatsAppMessage
 from app.whatsapp.dispatcher import send_whatsapp_text
 
@@ -96,6 +98,455 @@ async def _determine_next_punch_type(
     return TimeEntryType.CHECK_OUT
 
 
+async def _parse_overtime_minutes(raw: str) -> Optional[int]:
+    """Parse inputs like '2', '1.5', '1,5', '1h30', '2h', '90m' into minutes (1..720)."""
+    s = raw.strip().lower().replace(",", ".")
+    m_hm = re.fullmatch(r"(\d+)\s*h\s*(\d{1,2})?\s*m?", s)
+    if m_hm:
+        hours = int(m_hm.group(1))
+        mins = int(m_hm.group(2) or 0)
+        total = hours * 60 + mins
+        return total if 1 <= total <= 720 else None
+    m_min = re.fullmatch(r"(\d+)\s*(m|min|mins|minutos)", s)
+    if m_min:
+        total = int(m_min.group(1))
+        return total if 1 <= total <= 720 else None
+    m_num = re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:h|hs|hora|horas)?", s)
+    if m_num:
+        total = int(round(float(m_num.group(1)) * 60))
+        return total if 1 <= total <= 720 else None
+    return None
+
+
+async def _list_supervisor_assignments(
+    db: AsyncSession,
+    staff_user: User,
+    include_completed: bool = False,
+) -> list[tuple[JobAssignment, Worker, JobOrder, WorkSite]]:
+    statuses = [AssignmentStatus.CONFIRMED, AssignmentStatus.IN_PROGRESS]
+    if include_completed:
+        statuses.append(AssignmentStatus.COMPLETED)
+    stmt = (
+        select(JobAssignment, Worker, JobOrder, WorkSite)
+        .join(Worker, JobAssignment.worker_id == Worker.id)
+        .join(JobOrder, JobAssignment.job_order_id == JobOrder.id)
+        .join(WorkSite, JobAssignment.work_site_id == WorkSite.id)
+        .where(
+            JobAssignment.status.in_(statuses),
+        )
+        .order_by(JobAssignment.created_at.desc())
+        .limit(12)
+    )
+    if staff_user.tenant_id is not None:
+        stmt = stmt.where(JobAssignment.tenant_id == staff_user.tenant_id)
+    res = await db.execute(stmt)
+    return list(res.all())
+
+
+async def _handle_supervisor_message(
+    db: AsyncSession,
+    staff_user: User,
+    phone: str,
+    incoming: IncomingWhatsAppMessage,
+    text_raw: str,
+    text_upper: str,
+) -> list[str]:
+    """WhatsApp flows for Supervisor / Encarregado / Gestor (proxy punch, Uber review, overtime, team)."""
+    replies: list[str] = []
+    t_id = staff_user.tenant_id
+
+    inbound_msg = Message(
+        tenant_id=t_id,
+        worker_id=None,
+        sender_role="EMPLOYER",
+        channel="WHATSAPP",
+        direction="INBOUND",
+        message_type=incoming.message_type,
+        content=text_raw or f"[{incoming.message_type}]",
+        media_url=incoming.media_url,
+        external_id=incoming.external_id,
+        metadata_json={
+            "phone": phone,
+            "staff_user_id": str(staff_user.id),
+            **({"latitude": incoming.latitude, "longitude": incoming.longitude} if incoming.latitude is not None else {}),
+        },
+    )
+    db.add(inbound_msg)
+    await db.flush()
+
+    async def reply(msg_text: str, assignment_id: Optional[UUID] = None) -> None:
+        replies.append(msg_text)
+        await send_whatsapp_text(
+            db,
+            phone=phone,
+            text=msg_text,
+            tenant_id=t_id,
+            worker_id=None,
+            assignment_id=assignment_id,
+            sender_role="SYSTEM",
+            metadata_json={"phone": phone, "staff_user_id": str(staff_user.id)},
+        )
+
+    session = await redis_client.get_json(_session_key(phone))
+
+    if text_upper in ("CANCELAR", "SAIR", "RESET"):
+        await redis_client.delete(_session_key(phone))
+        await reply("Operação cancelada. Digite *MENU* para ver as opções do encarregado.")
+        await db.commit()
+        return replies
+
+    # Active supervisor multi-step flows
+    if session and session.get("flow") == "SUPERVISOR":
+        step = session.get("step")
+
+        if step == "SUP_PUNCH_SELECT":
+            choices = session.get("choices", [])
+            if not text_raw.isdigit() or not (1 <= int(text_raw) <= len(choices)):
+                await reply(f"Escolha um número de *1 a {len(choices)}* (ou digite *CANCELAR*).")
+                await db.commit()
+                return replies
+            picked = choices[int(text_raw) - 1]
+            assign_id = UUID(picked["assignment_id"])
+            next_type = await _determine_next_punch_type(db, assign_id)
+            label_map = {
+                TimeEntryType.CHECK_IN: "Entrada",
+                TimeEntryType.BREAK_START: "Saída Almoço",
+                TimeEntryType.BREAK_END: "Volta Almoço",
+                TimeEntryType.CHECK_OUT: "Saída",
+            }
+            await redis_client.set_json(
+                _session_key(phone),
+                {
+                    "flow": "SUPERVISOR",
+                    "step": "SUP_PUNCH_TYPE",
+                    "assignment_id": picked["assignment_id"],
+                    "worker_name": picked["worker_name"],
+                    "next_type": next_type.value,
+                },
+                ex=900,
+            )
+            await reply(
+                f"👷 Trabalhador: *{picked['worker_name']}*\n"
+                f"Qual ponto deseja registrar? (sugestão: *{label_map[next_type]}*)\n\n"
+                "*1* - Entrada\n"
+                "*2* - Saída Almoço\n"
+                "*3* - Volta Almoço\n"
+                "*4* - Saída\n"
+                "_(ou envie sua localização GPS diretamente para registrar o próximo ponto)_",
+                assignment_id=assign_id,
+            )
+            await db.commit()
+            return replies
+
+        if step == "SUP_PUNCH_TYPE":
+            assign_id = UUID(session["assignment_id"])
+            assign = (await db.execute(select(JobAssignment).where(JobAssignment.id == assign_id))).scalar_one_or_none()
+            if assign is None:
+                await redis_client.delete(_session_key(phone))
+                await reply("Alocação não encontrada. Digite *MENU*.")
+                await db.commit()
+                return replies
+
+            type_map = {
+                "1": TimeEntryType.CHECK_IN,
+                "ENTRADA": TimeEntryType.CHECK_IN,
+                "2": TimeEntryType.BREAK_START,
+                "ALMOCO": TimeEntryType.BREAK_START,
+                "ALMOÇO": TimeEntryType.BREAK_START,
+                "3": TimeEntryType.BREAK_END,
+                "RETORNO": TimeEntryType.BREAK_END,
+                "4": TimeEntryType.CHECK_OUT,
+                "SAIDA": TimeEntryType.CHECK_OUT,
+                "SAÍDA": TimeEntryType.CHECK_OUT,
+            }
+            label_map = {
+                TimeEntryType.CHECK_IN: "ENTRADA",
+                TimeEntryType.BREAK_START: "SAÍDA ALMOÇO",
+                TimeEntryType.BREAK_END: "VOLTA ALMOÇO",
+                TimeEntryType.CHECK_OUT: "SAÍDA",
+            }
+            if incoming.message_type == "location" and incoming.latitude is not None and incoming.longitude is not None:
+                entry_type = TimeEntryType(session.get("next_type", TimeEntryType.CHECK_IN.value))
+            else:
+                entry_type = type_map.get(text_upper)
+                if entry_type is None:
+                    await reply("Responda de *1 a 4* ou envie sua localização GPS (ou *CANCELAR*).")
+                    await db.commit()
+                    return replies
+
+            entry = await record_time_entry(
+                db,
+                assignment=assign,
+                entry_type=entry_type,
+                source=TimeEntrySource.WHATSAPP,
+                lat=incoming.latitude,
+                lon=incoming.longitude,
+                recorded_by_staff_user=staff_user,
+            )
+            await redis_client.delete(_session_key(phone))
+            dist_txt = f" ({int(entry.distance_meters)}m da obra)" if entry.distance_meters is not None else ""
+            await reply(
+                f"✅ *Ponto registrado pelo encarregado!*\n"
+                f"👷 Trabalhador: *{session['worker_name']}*\n"
+                f"⏱️ Tipo: *{label_map[entry_type]}* às *{entry.recorded_at.strftime('%H:%M')}*{dist_txt}\n"
+                f"🧑‍💼 Responsável: {staff_user.full_name}",
+                assignment_id=assign.id,
+            )
+            await db.commit()
+            return replies
+
+        if step == "SUP_REVIEW_SELECT":
+            choices = session.get("choices", [])
+            if not text_raw.isdigit() or not (1 <= int(text_raw) <= len(choices)):
+                await reply(f"Escolha um número de *1 a {len(choices)}* (ou *CANCELAR*).")
+                await db.commit()
+                return replies
+            picked = choices[int(text_raw) - 1]
+            await redis_client.set_json(
+                _session_key(phone),
+                {
+                    "flow": "SUPERVISOR",
+                    "step": "SUP_REVIEW_RATING",
+                    "assignment_id": picked["assignment_id"],
+                    "worker_id": picked["worker_id"],
+                    "worker_name": picked["worker_name"],
+                },
+                ex=900,
+            )
+            await reply(
+                f"⭐ Qual a nota geral para *{picked['worker_name']}*? (qualidade, postura e pontualidade)\n"
+                "Responda de *1 a 5*:"
+            )
+            await db.commit()
+            return replies
+
+        if step == "SUP_REVIEW_RATING":
+            if not text_raw.isdigit() or not (1 <= int(text_raw) <= 5):
+                await reply("Informe uma nota de *1 a 5* (ou *CANCELAR*).")
+                await db.commit()
+                return replies
+            rating_val = int(text_raw)
+            session["step"] = "SUP_REVIEW_COMMENT"
+            session["rating"] = rating_val
+            await redis_client.set_json(_session_key(phone), session, ex=900)
+            if rating_val <= 3:
+                await reply(
+                    f"⚠️ Nota baixa (*{rating_val}/5*).\n"
+                    "Digite o *motivo / explicação* da avaliação (obrigatório, mínimo 5 caracteres):"
+                )
+            else:
+                await reply(
+                    f"Ótimo (*{rating_val}/5*)! Deixe um comentário rápido sobre o desempenho ou digite *PULAR*:"
+                )
+            await db.commit()
+            return replies
+
+        if step == "SUP_REVIEW_COMMENT":
+            rating_val = int(session["rating"])
+            if rating_val <= 3:
+                if text_upper == "PULAR" or len(text_raw) < 5:
+                    await reply(
+                        f"⚠️ Para nota *{rating_val}/5*, a explicação é *obrigatória* (mínimo 5 caracteres). Descreva o motivo:"
+                    )
+                    await db.commit()
+                    return replies
+                comment = text_raw
+            else:
+                comment = None if text_upper == "PULAR" else text_raw
+
+            assign_id = UUID(session["assignment_id"])
+            worker_id = UUID(session["worker_id"])
+            review = Review(
+                tenant_id=t_id,
+                assignment_id=assign_id,
+                reviewer_role=staff_user.role.value,
+                reviewer_name=staff_user.full_name,
+                worker_id=worker_id,
+                rating=rating_val,
+                behavior_rating=rating_val,
+                punctuality_rating=rating_val,
+                tags=[],
+                comment=comment,
+            )
+            db.add(review)
+            w = (await db.execute(select(Worker).where(Worker.id == worker_id))).scalar_one()
+            old_count = w.rating_count or 0
+            new_count = old_count + 1
+            w.rating_avg = round(((w.rating_avg * old_count) + rating_val) / new_count, 2)
+            w.rating_count = new_count
+            w.punctuality_score = round(((w.punctuality_score * old_count) + (rating_val * 20.0)) / new_count, 1)
+
+            await redis_client.delete(_session_key(phone))
+            await reply(
+                f"🌟 *Avaliação registrada para {w.full_name}!*\n"
+                f"Nota enviada: *{rating_val}/5*\n"
+                f"Nova média no ranking: *{w.rating_avg:.1f}★* ({w.rating_count} avaliação(ões))\n"
+                f"Isso já influencia a seleção automática das próximas vagas!",
+                assignment_id=assign_id,
+            )
+            await db.commit()
+            return replies
+
+        if step == "SUP_OT_SELECT":
+            choices = session.get("choices", [])
+            if not text_raw.isdigit() or not (1 <= int(text_raw) <= len(choices)):
+                await reply(f"Escolha um número de *1 a {len(choices)}* (ou *CANCELAR*).")
+                await db.commit()
+                return replies
+            picked = choices[int(text_raw) - 1]
+            await redis_client.set_json(
+                _session_key(phone),
+                {
+                    "flow": "SUPERVISOR",
+                    "step": "SUP_OT_HOURS",
+                    "assignment_id": picked["assignment_id"],
+                    "worker_name": picked["worker_name"],
+                },
+                ex=900,
+            )
+            await reply(
+                f"⏱️ Quantas *horas extras* para *{picked['worker_name']}* hoje?\n"
+                "Exemplos: *2*, *1.5*, *1h30* ou *90m*"
+            )
+            await db.commit()
+            return replies
+
+        if step == "SUP_OT_HOURS":
+            mins = await _parse_overtime_minutes(text_raw)
+            if mins is None:
+                await reply("Formato inválido. Digite ex: *2*, *1.5*, *1h30* ou *90m* (até 12h).")
+                await db.commit()
+                return replies
+            assign_id = UUID(session["assignment_id"])
+            assign = (await db.execute(select(JobAssignment).where(JobAssignment.id == assign_id))).scalar_one_or_none()
+            if assign is None:
+                await redis_client.delete(_session_key(phone))
+                await reply("Alocação não encontrada. Digite *MENU*.")
+                await db.commit()
+                return replies
+            summary = await record_manual_overtime(
+                db,
+                assignment=assign,
+                work_date=utcnow().date(),
+                overtime_minutes=mins,
+                notes=f"Hora extra lançada via WhatsApp por {staff_user.full_name}",
+            )
+            await redis_client.delete(_session_key(phone))
+            hrs_txt = f"{mins // 60}h{mins % 60:02d}"
+            await reply(
+                f"✅ *Hora extra contabilizada!*\n"
+                f"👷 Trabalhador: *{session['worker_name']}*\n"
+                f"⏱️ Extra: *{hrs_txt}* (+*R$ {summary.overtime_amount:.2f}*)\n"
+                f"💰 Total do dia: *R$ {summary.total_amount:.2f}*",
+                assignment_id=assign.id,
+            )
+            return replies
+
+    # Trigger supervisor commands
+    if text_upper in ("1", "PONTO", "BATER PONTO"):
+        rows = await _list_supervisor_assignments(db, staff_user, include_completed=False)
+        if not rows:
+            await reply("Nenhum trabalhador ativo escalado nas obras no momento.")
+            await db.commit()
+            return replies
+        choices = []
+        lines = []
+        label_short = {
+            TimeEntryType.CHECK_IN: "Entrada",
+            TimeEntryType.BREAK_START: "Saída Almoço",
+            TimeEntryType.BREAK_END: "Volta Almoço",
+            TimeEntryType.CHECK_OUT: "Saída",
+        }
+        for idx, (assign, w, job, site) in enumerate(rows, start=1):
+            nxt = await _determine_next_punch_type(db, assign.id)
+            choices.append({"assignment_id": str(assign.id), "worker_name": w.full_name})
+            lines.append(f"*{idx}* - {w.full_name} ({site.name}) • Próx: {label_short[nxt]}")
+        await redis_client.set_json(
+            _session_key(phone),
+            {"flow": "SUPERVISOR", "step": "SUP_PUNCH_SELECT", "choices": choices},
+            ex=900,
+        )
+        await reply(
+            "⏱️ *Registrar Ponto de Funcionário (sem celular)*\n"
+            "Escolha o trabalhador:\n\n" + "\n".join(lines)
+        )
+        await db.commit()
+        return replies
+
+    if text_upper in ("2", "AVALIAR", "FEEDBACK", "NOTA"):
+        rows = await _list_supervisor_assignments(db, staff_user, include_completed=True)
+        if not rows:
+            await reply("Nenhum trabalhador escalado ou concluído para avaliar ainda.")
+            await db.commit()
+            return replies
+        choices = []
+        lines = []
+        for idx, (assign, w, job, site) in enumerate(rows, start=1):
+            choices.append({
+                "assignment_id": str(assign.id),
+                "worker_id": str(w.id),
+                "worker_name": w.full_name,
+            })
+            lines.append(f"*{idx}* - {w.full_name} — {job.title} ({w.rating_avg:.1f}★)")
+        await redis_client.set_json(
+            _session_key(phone),
+            {"flow": "SUPERVISOR", "step": "SUP_REVIEW_SELECT", "choices": choices},
+            ex=900,
+        )
+        await reply(
+            "⭐ *Avaliar Trabalhador (tipo Uber)*\n"
+            "Escolha quem deseja avaliar:\n\n" + "\n".join(lines)
+        )
+        await db.commit()
+        return replies
+
+    if text_upper in ("3", "EXTRA", "HORA EXTRA", "EXTRAS"):
+        rows = await _list_supervisor_assignments(db, staff_user, include_completed=True)
+        if not rows:
+            await reply("Nenhum trabalhador escalado para lançar hora extra.")
+            await db.commit()
+            return replies
+        choices = []
+        lines = []
+        for idx, (assign, w, job, site) in enumerate(rows, start=1):
+            choices.append({"assignment_id": str(assign.id), "worker_name": w.full_name})
+            lines.append(f"*{idx}* - {w.full_name} ({site.name})")
+        await redis_client.set_json(
+            _session_key(phone),
+            {"flow": "SUPERVISOR", "step": "SUP_OT_SELECT", "choices": choices},
+            ex=900,
+        )
+        await reply(
+            "⏱️ *Lançar Hora Extra*\n"
+            "Escolha o trabalhador:\n\n" + "\n".join(lines)
+        )
+        await db.commit()
+        return replies
+
+    if text_upper in ("4", "EQUIPE"):
+        rows = await _list_supervisor_assignments(db, staff_user, include_completed=False)
+        if not rows:
+            await reply("Nenhum trabalhador ativo escalado hoje.")
+        else:
+            lines = [
+                f"• *{w.full_name}* — {site.name} ({assign.status.value}) • {w.rating_avg:.1f}★"
+                for assign, w, job, site in rows
+            ]
+            await reply("👷 *Equipe Escalada nas Obras:*\n\n" + "\n".join(lines))
+        await db.commit()
+        return replies
+
+    await reply(
+        f"👷 Olá, *{staff_user.full_name}*! Menu *Encarregado / Supervisor*:\n\n"
+        "*1* ou *PONTO* — Bater ponto de funcionário (sem celular)\n"
+        "*2* ou *AVALIAR* — Dar nota/feedback tipo Uber (exige motivo p/ nota ≤ 3)\n"
+        "*3* ou *EXTRA* — Lançar hora extra de trabalhador\n"
+        "*4* ou *EQUIPE* — Ver trabalhadores escalados na obra"
+    )
+    await db.commit()
+    return replies
+
+
 async def handle_incoming_message(
     db: AsyncSession,
     incoming: IncomingWhatsAppMessage,
@@ -109,6 +560,21 @@ async def handle_incoming_message(
 
     worker_res = await db.execute(select(Worker).where(Worker.phone == phone))
     worker = worker_res.scalar_one_or_none()
+
+    # Check if this WhatsApp belongs to a Supervisor / Encarregado / Employer / Tenant Admin
+    if worker is None:
+        staff_res = await db.execute(
+            select(User)
+            .where(
+                User.phone == phone,
+                User.is_active == True,
+                User.role.in_([UserRole.SUPERVISOR, UserRole.EMPLOYER, UserRole.TENANT_ADMIN]),
+            )
+            .limit(1)
+        )
+        staff_user = staff_res.scalar_one_or_none()
+        if staff_user is not None:
+            return await _handle_supervisor_message(db, staff_user, phone, incoming, text_raw, text_upper)
 
     # Log inbound message
     inbound_msg = Message(

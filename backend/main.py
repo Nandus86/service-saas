@@ -23,7 +23,7 @@ from app.api import (
     workers,
 )
 from app.config import settings
-from app.database import AsyncSessionLocal, Base, engine
+from app.database import AsyncSessionLocal, Base, engine, ensure_schema_columns
 from app.models import *  # noqa: F401, F403
 from app.redis_client import redis_client
 from app.services.seed_service import seed_demo_data
@@ -36,6 +36,7 @@ async def lifespan(app: FastAPI):
     os.makedirs(settings.LOCAL_UPLOAD_DIR, exist_ok=True)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(ensure_schema_columns)
 
     await redis_client.connect()
 

@@ -36,6 +36,14 @@ export default function PontoAdminPage() {
   const [manualTime, setManualTime] = useState(() => new Date().toISOString().slice(0, 16));
   const [manualNotes, setManualNotes] = useState("");
 
+  // Overtime modal
+  const [showOvertime, setShowOvertime] = useState(false);
+  const [otAssignId, setOtAssignId] = useState("");
+  const [otDate, setOtDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [otHours, setOtHours] = useState("1.5");
+  const [otMultiplier, setOtMultiplier] = useState("1.5");
+  const [otNotes, setOtNotes] = useState("");
+
   function buildUrl(st = statusFilter, dt = dateFilter, si = siteFilter) {
     const params = new URLSearchParams();
     if (st) params.set("validation_status", st);
@@ -55,6 +63,7 @@ export default function PontoAdminPage() {
     setAssignments(a);
     setSites(s);
     setManualAssignId((prev) => prev || (a[0]?.id ?? ""));
+    setOtAssignId((prev) => prev || (a[0]?.id ?? ""));
   }
 
   useEffect(() => {
@@ -72,6 +81,7 @@ export default function PontoAdminPage() {
       setAssignments(a);
       setSites(s);
       setManualAssignId((prev) => prev || (a[0]?.id ?? ""));
+      setOtAssignId((prev) => prev || (a[0]?.id ?? ""));
     });
   }, [statusFilter, dateFilter, siteFilter]);
 
@@ -117,6 +127,39 @@ export default function PontoAdminPage() {
     }
   }
 
+  async function handleOvertime(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback(null);
+    const mins = Math.round((parseFloat(otHours.replace(",", ".")) || 0) * 60);
+    if (mins < 1 || mins > 720) {
+      setFeedback({ ok: false, msg: "Informe entre 0.1 e 12 horas extras." });
+      return;
+    }
+    try {
+      const res = await apiFetch<{ overtime_minutes: number; overtime_amount: number; total_amount: number }>(
+        "/api/timekeeping/overtime",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            assignment_id: otAssignId,
+            work_date: otDate,
+            overtime_minutes: mins,
+            overtime_multiplier: parseFloat(otMultiplier) || 1.5,
+            notes: otNotes || null,
+          }),
+        }
+      );
+      setShowOvertime(false);
+      setOtNotes("");
+      setFeedback({
+        ok: true,
+        msg: `Hora extra contabilizada! (${Math.floor(res.overtime_minutes / 60)}h${String(res.overtime_minutes % 60).padStart(2, "0")} • +R$ ${res.overtime_amount.toFixed(2)} • Total do dia R$ ${res.total_amount.toFixed(2)})`,
+      });
+    } catch (err) {
+      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao registrar hora extra" });
+    }
+  }
+
   const todayStr = new Date().toISOString().slice(0, 10);
   const todayEntries = entries.filter((e) => e.work_date === todayStr);
   const countPending = entries.filter((e) => e.validation_status === "PENDING_APPROVAL").length;
@@ -146,7 +189,13 @@ export default function PontoAdminPage() {
             <RefreshCw className="w-4 h-4" /> Atualizar
           </button>
           <button
-            onClick={() => setShowManual(!showManual)}
+            onClick={() => { setShowOvertime(!showOvertime); setShowManual(false); }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-surface-container-low border border-outline-variant hover:bg-surface-container text-on-surface text-[13px] font-medium cursor-pointer transition-colors"
+          >
+            + Hora Extra
+          </button>
+          <button
+            onClick={() => { setShowManual(!showManual); setShowOvertime(false); }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary hover:opacity-95 text-on-primary text-[13px] font-medium cursor-pointer transition"
           >
             + Lançamento Manual
@@ -250,6 +299,72 @@ export default function PontoAdminPage() {
           )}
         </div>
       </div>
+
+      {showOvertime && (
+        <form
+          onSubmit={handleOvertime}
+          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-5 gap-3 items-end"
+        >
+          <label className="sm:col-span-2 flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Alocação / Trabalhador</span>
+            <select value={otAssignId} onChange={(e) => setOtAssignId(e.target.value)} className={inputCls}>
+              {assignments.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.worker_name} ({a.work_site_name})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Data</span>
+            <input type="date" value={otDate} onChange={(e) => setOtDate(e.target.value)} className={`${inputCls} tabular-nums`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Horas Extras</span>
+            <input
+              type="number"
+              step="0.25"
+              min="0.25"
+              max="12"
+              value={otHours}
+              onChange={(e) => setOtHours(e.target.value)}
+              className={`${inputCls} tabular-nums`}
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Adicional</span>
+            <select value={otMultiplier} onChange={(e) => setOtMultiplier(e.target.value)} className={inputCls}>
+              <option value="1.5">1.5x (+50%)</option>
+              <option value="2.0">2.0x (+100%)</option>
+              <option value="1.0">1.0x (simples)</option>
+            </select>
+          </label>
+          <label className="sm:col-span-4 flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Motivo / Observação</span>
+            <input
+              value={otNotes}
+              onChange={(e) => setOtNotes(e.target.value)}
+              placeholder="Ex: Finalização da concretagem"
+              className={inputCls}
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowOvertime(false)}
+              className="px-3.5 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface text-[13px] font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-[10px] bg-primary text-on-primary text-[13px] font-medium cursor-pointer"
+            >
+              Salvar
+            </button>
+          </div>
+        </form>
+      )}
 
       {showManual && (
         <form

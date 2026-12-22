@@ -224,9 +224,15 @@ export interface Review {
   id: string;
   assignment_id: string;
   worker_id: string;
+  worker_name?: string | null;
+  job_title?: string | null;
+  work_site_name?: string | null;
   reviewer_role: string;
+  reviewer_name?: string | null;
   rating: number;
+  behavior_rating?: number;
   punctuality_rating: number;
+  tags?: string[];
   comment: string | null;
   created_at: string;
 }

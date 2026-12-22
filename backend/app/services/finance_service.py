@@ -137,26 +137,32 @@ def generate_timesheet_pdf(
     elements.append(Spacer(1, 14))
 
     table_data = [
-        ["Data", "Trabalhador", "Obra", "Entrada", "Saída", "Horas", "Total (R$)", "Status"]
+        ["Data", "Trabalhador", "Obra", "Entrada", "Saída", "Horas", "Extras", "Total (R$)", "Status"]
     ]
     grand_total = 0.0
     for summary, worker, site in rows:
         hrs = f"{summary.worked_minutes // 60}h{summary.worked_minutes % 60:02d}"
+        ot_str = (
+            f"{summary.overtime_minutes // 60}h{summary.overtime_minutes % 60:02d} (R$ {summary.overtime_amount:.2f})"
+            if (summary.overtime_minutes or 0) > 0
+            else "-"
+        )
         grand_total += float(summary.total_amount or 0.0)
         table_data.append(
             [
                 summary.work_date.strftime("%d/%m/%Y"),
-                worker.full_name[:22],
-                site.name[:18],
+                worker.full_name[:20],
+                site.name[:16],
                 summary.check_in_at.strftime("%H:%M") if summary.check_in_at else "-",
                 summary.check_out_at.strftime("%H:%M") if summary.check_out_at else "-",
                 hrs,
+                ot_str,
                 f"R$ {summary.total_amount:.2f}",
                 summary.payment_status.value,
             ]
         )
 
-    table_data.append(["", "", "", "", "", "TOTAL:", f"R$ {grand_total:.2f}", ""])
+    table_data.append(["", "", "", "", "", "", "TOTAL:", f"R$ {grand_total:.2f}", ""])
 
     table = Table(table_data, repeatRows=1)
     table.setStyle(
@@ -165,11 +171,11 @@ def generate_timesheet_pdf(
                 ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1e293b")),
                 ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
                 ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                ("FONTSIZE", (0, 0), (-1, -1), 8),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.5),
                 ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#cbd5e1")),
                 ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#fef3c7")),
                 ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
-                ("ALIGN", (6, 1), (6, -1), "RIGHT"),
+                ("ALIGN", (7, 1), (7, -1), "RIGHT"),
             ]
         )
     )

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Lock, Globe, Star, Phone, Search, Pencil, Ban, RotateCcw, X } from "lucide-react";
 import { apiFetch, getStoredUser } from "@/lib/api";
-import type { Worker } from "@/types";
+import type { Review, Worker } from "@/types";
 
 const SPECIALTIES = [
   "PEDREIRO",
@@ -20,9 +20,12 @@ export default function TrabalhadoresPage() {
   const [scope, setScope] = useState<"all" | "team" | "marketplace" | "blocked">("all");
   const [specialtyFilter, setSpecialtyFilter] = useState("");
   const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState<"score" | "recent" | "rate">("score");
   const [workers, setWorkers] = useState<Worker[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [isSupervisor, setIsSupervisor] = useState(false);
+  const [reviewsWorker, setReviewsWorker] = useState<Worker | null>(null);
+  const [workerReviews, setWorkerReviews] = useState<Review[]>([]);
 
   // Create form
   const [fullName, setFullName] = useState("");
@@ -166,6 +169,25 @@ export default function TrabalhadoresPage() {
     }
   }
 
+  async function openReviews(w: Worker) {
+    setReviewsWorker(w);
+    const list = await apiFetch<Review[]>(`/api/reviews?worker_id=${w.id}`);
+    setWorkerReviews(list);
+  }
+
+  function performanceScore(w: Worker): number {
+    const base = (w.rating_avg / 5.0) * 65 + (w.punctuality_score / 100.0) * 35;
+    const bonus = Math.min(5, (w.rating_count || 0) * 1);
+    const penalty = (w.rating_count || 0) >= 1 && w.rating_avg < 3.0 ? 20 : 0;
+    return Math.max(0, Math.min(100, Math.round(base + bonus - penalty)));
+  }
+
+  const sortedWorkers = [...workers].sort((a, b) => {
+    if (sortBy === "score") return performanceScore(b) - performanceScore(a);
+    if (sortBy === "rate") return a.expected_daily_rate - b.expected_daily_rate;
+    return 0;
+  });
+
   const inputCls =
     "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
 
@@ -174,10 +196,10 @@ export default function TrabalhadoresPage() {
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
-            Trabalhadores
+            Banco de Trabalhadores Esporádicos
           </h1>
           <p className="text-[14px] text-on-surface-variant">
-            Gerencie sua equipe própria (inclusive cadastros privados) ou busque profissionais no marketplace.
+            Diaristas ranqueados por histórico de avaliação, postura e pontualidade — os melhores são chamados primeiro automaticamente.
           </p>
         </div>
         {!isSupervisor && (
@@ -245,6 +267,15 @@ export default function TrabalhadoresPage() {
                 {s}
               </option>
             ))}
+          </select>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[13px] text-on-surface focus:border-primary focus:outline-none"
+          >
+            <option value="score">Melhor Pontuação</option>
+            <option value="recent">Mais Recentes</option>
+            <option value="rate">Menor Diária</option>
           </select>
         </div>
       </div>
@@ -354,7 +385,9 @@ export default function TrabalhadoresPage() {
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {workers.map((w) => (
+          {sortedWorkers.map((w) => {
+            const score = performanceScore(w);
+            return (
             <article
               key={w.id}
               className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
@@ -401,11 +434,31 @@ export default function TrabalhadoresPage() {
                 <div className="flex items-center justify-between text-[12px] text-on-surface-variant tabular-nums">
                   <span className="flex items-center gap-1 font-medium text-on-surface">
                     <Star className="w-3.5 h-3.5 text-warning fill-warning" />
-                    {w.rating_avg.toFixed(1)} • {w.punctuality_score.toFixed(0)}% pontual
+                    {w.rating_avg.toFixed(1)} ({w.rating_count || 0}) • {w.punctuality_score.toFixed(0)}%
                   </span>
-                  <span className="text-[13px] font-semibold text-on-surface">
+                  <span
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                      score >= 80
+                        ? "bg-success-container text-on-success-container"
+                        : score >= 60
+                        ? "bg-warning-container text-on-warning-container"
+                        : "bg-error-container text-on-error-container"
+                    }`}
+                  >
+                    Score {score}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[12px]">
+                  <span className="font-semibold text-on-surface tabular-nums">
                     R$ {w.expected_daily_rate.toFixed(0)}/dia
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => openReviews(w)}
+                    className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface underline-offset-2 hover:underline cursor-pointer"
+                  >
+                    Ver avaliações
+                  </button>
                 </div>
 
                 {!isSupervisor && (
@@ -485,7 +538,68 @@ export default function TrabalhadoresPage() {
                 )}
               </div>
             </article>
-          ))}
+            );
+          })}
+        </div>
+      )}
+
+      {/* Worker Reviews History Modal */}
+      {reviewsWorker && (
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+              <div>
+                <h2 className="text-[18px] font-semibold text-on-surface">{reviewsWorker.full_name}</h2>
+                <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                  Média {reviewsWorker.rating_avg.toFixed(1)}★ ({reviewsWorker.rating_count || 0} avaliações) • Pontualidade {reviewsWorker.punctuality_score.toFixed(0)}%
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewsWorker(null)}
+                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {workerReviews.length === 0 ? (
+              <p className="text-[14px] text-on-surface-variant py-4 text-center">
+                Nenhuma avaliação registrada ainda para este trabalhador.
+              </p>
+            ) : (
+              <div className="flex flex-col divide-y divide-outline-variant">
+                {workerReviews.map((r) => (
+                  <div key={r.id} className="py-3 flex flex-col gap-1.5 first:pt-1 last:pb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                      <span className="font-semibold text-on-surface">
+                        Qualidade {r.rating}★ • Postura {r.behavior_rating ?? r.rating}★ • Pontualidade {r.punctuality_rating}★
+                      </span>
+                      <span className="text-on-surface-variant tabular-nums">
+                        {new Date(r.created_at).toLocaleDateString("pt-BR")}
+                      </span>
+                    </div>
+                    {r.tags && r.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {r.tags.map((t) => (
+                          <span key={t} className="text-[11px] bg-surface-container border border-outline-variant px-2 py-0.5 rounded-full text-on-surface">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {r.comment && (
+                      <p className="text-[13px] text-on-surface bg-surface border border-outline-variant rounded-lg p-2.5">
+                        {r.comment}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-on-surface-variant">
+                      Por {r.reviewer_name || r.reviewer_role} {r.work_site_name ? `• ${r.work_site_name}` : ""}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

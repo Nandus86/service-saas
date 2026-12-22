@@ -80,6 +80,7 @@ export default function ServicosPage() {
   const [payRate, setPayRate] = useState("200");
   const [maxDistanceKm, setMaxDistanceKm] = useState("30");
   const [includeMarketplace, setIncludeMarketplace] = useState(true);
+  const [autoDispatch, setAutoDispatch] = useState(true);
   const [providesLunch, setProvidesLunch] = useState(true);
   const [providesTransport, setProvidesTransport] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -95,11 +96,14 @@ export default function ServicosPage() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatInput, setChatInput] = useState("");
 
-  // Review modal
+  // Review modal (Uber-style)
   const [reviewAssign, setReviewAssign] = useState<JobAssignment | null>(null);
   const [rating, setRating] = useState(5);
+  const [behaviorRating, setBehaviorRating] = useState(5);
   const [punctualityRating, setPunctualityRating] = useState(5);
+  const [reviewTags, setReviewTags] = useState<string[]>([]);
   const [reviewComment, setReviewComment] = useState("");
+  const [reviewError, setReviewError] = useState<string | null>(null);
 
   async function loadAll() {
     const [j, s, a, r] = await Promise.all([
@@ -137,7 +141,7 @@ export default function ServicosPage() {
     setSaving(true);
     setFeedback(null);
     try {
-      await apiFetch("/api/job-orders", {
+      const created = await apiFetch<JobOrder>("/api/job-orders", {
         method: "POST",
         body: JSON.stringify({
           work_site_id: workSiteId,
@@ -155,13 +159,27 @@ export default function ServicosPage() {
           include_marketplace: includeMarketplace,
           provides_lunch: providesLunch,
           provides_transport: providesTransport,
-          auto_dispatch: false,
+          auto_dispatch: autoDispatch,
         }),
       });
       setShowForm(false);
       setTitle("");
       setDescription("");
-      setFeedback({ ok: true, msg: "Serviço criado com sucesso! Clique em Disparar Onda para convidar trabalhadores." });
+      if (autoDispatch) {
+        if (created.current_wave > 0) {
+          setFeedback({
+            ok: true,
+            msg: "Serviço criado e convite enviado automaticamente aos melhores trabalhadores no WhatsApp!",
+          });
+        } else {
+          setFeedback({
+            ok: false,
+            msg: "Serviço criado, mas nenhum trabalhador elegível foi encontrado para disparo automático. Clique em Candidatos & Ofertas para ver o diagnóstico.",
+          });
+        }
+      } else {
+        setFeedback({ ok: true, msg: "Serviço criado com sucesso! Clique em Disparar Onda para convidar trabalhadores." });
+      }
       await loadAll();
     } catch (err) {
       setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao criar serviço" });
@@ -273,6 +291,12 @@ export default function ServicosPage() {
   async function submitReview(e: React.FormEvent) {
     e.preventDefault();
     if (!reviewAssign) return;
+    const isLow = rating <= 3 || behaviorRating <= 3 || punctualityRating <= 3;
+    if (isLow && reviewComment.trim().length < 5) {
+      setReviewError("Para notas baixas (1 a 3 estrelas), é obrigatório explicar o motivo (mínimo 5 caracteres).");
+      return;
+    }
+    setReviewError(null);
     setFeedback(null);
     try {
       await apiFetch("/api/reviews", {
@@ -280,18 +304,22 @@ export default function ServicosPage() {
         body: JSON.stringify({
           assignment_id: reviewAssign.id,
           rating,
+          behavior_rating: behaviorRating,
           punctuality_rating: punctualityRating,
-          comment: reviewComment || null,
+          tags: reviewTags,
+          comment: reviewComment.trim() || null,
         }),
       });
       setReviewAssign(null);
       setReviewComment("");
+      setReviewTags([]);
       setRating(5);
+      setBehaviorRating(5);
       setPunctualityRating(5);
       setFeedback({ ok: true, msg: "Avaliação registrada e ranking do trabalhador atualizado!" });
       await loadAll();
     } catch (err) {
-      setFeedback({ ok: false, msg: err instanceof Error ? err.message : "Erro ao avaliar" });
+      setReviewError(err instanceof Error ? err.message : "Erro ao avaliar");
     }
   }
 
@@ -471,6 +499,10 @@ export default function ServicosPage() {
             </label>
           </div>
           <div className="flex flex-wrap gap-4 text-[13px] text-on-surface bg-surface-container border border-outline-variant rounded-xl px-4 py-3">
+            <label className="flex items-center gap-2 cursor-pointer font-medium">
+              <input type="checkbox" checked={autoDispatch} onChange={(e) => setAutoDispatch(e.target.checked)} className="accent-primary w-4 h-4" />
+              Disparar convite automático no WhatsApp para os melhores trabalhadores
+            </label>
             <label className="flex items-center gap-2 cursor-pointer">
               <input type="checkbox" checked={includeMarketplace} onChange={(e) => setIncludeMarketplace(e.target.checked)} className="accent-primary w-4 h-4" />
               Incluir profissionais públicos do marketplace
@@ -837,95 +869,170 @@ export default function ServicosPage() {
         </div>
       )}
 
-      {/* Review Modal */}
-      {reviewAssign && (
-        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
-          <form
-            onSubmit={submitReview}
-            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4"
-          >
-            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+      {/* Review Modal (Uber-style with mandatory explanation for low ratings) */}
+      {reviewAssign && (() => {
+        const isLow = rating <= 3 || behaviorRating <= 3 || punctualityRating <= 3;
+        const suggestedTags = isLow
+          ? ["Atraso", "Baixa qualidade", "Postura inadequada", "Falta de cuidado", "Não seguiu orientação"]
+          : ["Caprichoso", "Pontual", "Ótima postura", "Trabalho rápido", "Proativo"];
+        const toggleTag = (t: string) =>
+          setReviewTags((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+        return (
+          <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+            <form
+              onSubmit={submitReview}
+              className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+                <div>
+                  <h3 className="text-[16px] font-semibold text-on-surface">Avaliar {reviewAssign.worker_name}</h3>
+                  <p className="text-[12px] text-on-surface-variant">{reviewAssign.job_title}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setReviewAssign(null); setReviewError(null); }}
+                  className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {reviewError && (
+                <div className="rounded-xl bg-error-container text-on-error-container border border-outline-variant px-3 py-2 text-[12px] font-medium">
+                  {reviewError}
+                </div>
+              )}
+
               <div>
-                <h3 className="text-[16px] font-semibold text-on-surface">Avaliar {reviewAssign.worker_name}</h3>
-                <p className="text-[12px] text-on-surface-variant">{reviewAssign.job_title}</p>
+                <label className="block text-[13px] font-medium text-on-surface mb-1.5">
+                  Qualidade do Serviço (1 a 5)
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => { setRating(n); setReviewError(null); }}
+                      className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
+                        rating >= n
+                          ? "bg-primary border-primary text-on-primary"
+                          : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setReviewAssign(null)}
-                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium text-on-surface mb-1.5">
-                Qualidade do Serviço (1 a 5)
+
+              <div>
+                <label className="block text-[13px] font-medium text-on-surface mb-1.5">
+                  Comportamento / Postura (1 a 5)
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => { setBehaviorRating(n); setReviewError(null); }}
+                      className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
+                        behaviorRating >= n
+                          ? "bg-primary border-primary text-on-primary"
+                          : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[13px] font-medium text-on-surface mb-1.5">
+                  Pontualidade (1 a 5)
+                </label>
+                <div className="flex gap-2">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => { setPunctualityRating(n); setReviewError(null); }}
+                      className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
+                        punctualityRating >= n
+                          ? "bg-success-container border-outline-variant text-on-success-container"
+                          : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[12px] font-medium text-on-surface-variant">
+                  {isLow ? "O que aconteceu? (selecione tags)" : "Destaques (opcional)"}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedTags.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => toggleTag(t)}
+                      className={`text-[11px] font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
+                        reviewTags.includes(t)
+                          ? isLow
+                            ? "bg-warning-container border-outline-variant text-on-warning-container"
+                            : "bg-primary border-primary text-on-primary"
+                          : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {isLow && (
+                <div className="rounded-xl bg-warning-container border border-outline-variant px-3 py-2 text-[12px] font-medium text-on-warning-container">
+                  Explicação obrigatória para notas baixas (1 a 3 estrelas) — ajuda a melhorar o ranking.
+                </div>
+              )}
+
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">
+                  {isLow ? "Motivo / Explicação (obrigatório)" : "Comentário (opcional)"}
+                </span>
+                <textarea
+                  rows={2}
+                  required={isLow}
+                  minLength={isLow ? 5 : undefined}
+                  value={reviewComment}
+                  onChange={(e) => { setReviewComment(e.target.value); setReviewError(null); }}
+                  placeholder={isLow ? "Explique o motivo da nota baixa (mín. 5 caracteres)..." : "Comentário sobre o trabalho realizado..."}
+                  className={inputCls}
+                />
               </label>
-              <div className="flex gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setRating(n)}
-                    className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
-                      rating >= n
-                        ? "bg-primary border-primary text-on-primary"
-                        : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setReviewAssign(null); setReviewError(null); }}
+                  className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium cursor-pointer"
+                >
+                  Salvar Avaliação
+                </button>
               </div>
-            </div>
-            <div>
-              <label className="block text-[13px] font-medium text-on-surface mb-1.5">
-                Pontualidade (1 a 5)
-              </label>
-              <div className="flex gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setPunctualityRating(n)}
-                    className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
-                      punctualityRating >= n
-                        ? "bg-success-container border-outline-variant text-on-success-container"
-                        : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="flex flex-col gap-1">
-              <span className="text-[13px] font-medium text-on-surface">Comentário (opcional)</span>
-              <textarea
-                rows={2}
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-                className={inputCls}
-              />
-            </label>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setReviewAssign(null)}
-                className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium cursor-pointer"
-              >
-                Salvar Avaliação
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            </form>
+          </div>
+        );
+      })()}
     </div>
   );
 }

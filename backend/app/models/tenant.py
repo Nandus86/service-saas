@@ -11,6 +11,8 @@ DEFAULT_TENANT_SETTINGS = {
     "default_geofence_radius_meters": 150,
     "require_selfie_on_punch": False,
     "late_tolerance_minutes": 15,
+    "allow_overtime": True,
+    "overtime_multiplier": 1.5,
     "allow_direct_contact_after_accept": False,
     "use_shared_marketplace": True,
     "wave_size": 5,
