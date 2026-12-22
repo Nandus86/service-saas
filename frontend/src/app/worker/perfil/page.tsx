@@ -112,7 +112,7 @@ export default function WorkerPerfilPage() {
   return (
     <form
       onSubmit={handleSave}
-      className="flex flex-col gap-4 bg-surface-container-low rounded-[20px] border border-outline-variant p-5"
+      className="flex flex-col gap-4 glass-card rounded-[20px] border border-outline-variant p-5"
     >
       <div>
         <h2 className="text-[18px] font-semibold text-on-surface">Meu Cadastro Profissional</h2>

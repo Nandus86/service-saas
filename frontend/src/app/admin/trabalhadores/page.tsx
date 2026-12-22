@@ -283,7 +283,7 @@ export default function TrabalhadoresPage() {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
         >
           <div className="grid sm:grid-cols-3 gap-3.5">
             <label className="flex flex-col gap-1">
@@ -380,7 +380,7 @@ export default function TrabalhadoresPage() {
       )}
 
       {workers.length === 0 ? (
-        <div className="bg-surface-container-low rounded-[20px] border border-outline-variant p-8 text-center text-[14px] text-on-surface-variant">
+        <div className="glass-card rounded-[20px] border border-outline-variant p-8 text-center text-[14px] text-on-surface-variant">
           Nenhum trabalhador encontrado para os filtros selecionados.
         </div>
       ) : (
@@ -390,7 +390,7 @@ export default function TrabalhadoresPage() {
             return (
             <article
               key={w.id}
-              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
+              className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
             >
               <div className="flex flex-col gap-3">
                 <div className="flex items-start justify-between gap-2">
@@ -546,7 +546,7 @@ export default function TrabalhadoresPage() {
       {/* Worker Reviews History Modal */}
       {reviewsWorker && (
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
-          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-4">
+          <div className="glass-card border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
                 <h2 className="text-[18px] font-semibold text-on-surface">{reviewsWorker.full_name}</h2>
@@ -608,7 +608,7 @@ export default function TrabalhadoresPage() {
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveEdit}
-            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
+            className="glass-card border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <h2 className="text-[18px] font-semibold text-on-surface">Editar Trabalhador</h2>

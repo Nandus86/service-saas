@@ -391,7 +391,7 @@ export default function ServicosPage() {
       {showForm && (
         <form
           onSubmit={handleCreateJob}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
         >
           <div className="grid sm:grid-cols-3 gap-3.5">
             <label className="flex flex-col gap-1">
@@ -545,7 +545,7 @@ export default function ServicosPage() {
           return (
             <article
               key={job.id}
-              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
+              className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
             >
               <div className="flex flex-col gap-2.5">
                 <div className="flex items-start justify-between gap-2">
@@ -601,7 +601,7 @@ export default function ServicosPage() {
       {/* Matching Modal */}
       {selectedJob && (
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
-          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-5">
+          <div className="glass-card border border-outline-variant rounded-[20px] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-5">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
                 <h2 className="text-[18px] font-semibold text-on-surface">{selectedJob.title}</h2>
@@ -727,7 +727,7 @@ export default function ServicosPage() {
       )}
 
       {/* Alocações + Chat Mediado + Concluir / Avaliar / Cancelar */}
-      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3">
+      <section className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3">
         <h2 className="text-[18px] font-semibold text-on-surface">
           Trabalhadores Escalados &amp; Contato Mediado
         </h2>
@@ -805,7 +805,7 @@ export default function ServicosPage() {
       {/* Chat Modal */}
       {chatAssignment && (
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
-          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full p-5 flex flex-col gap-4">
+          <div className="glass-card border border-outline-variant rounded-[20px] max-w-lg w-full p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
                 <h3 className="text-[16px] font-semibold text-on-surface">{chatAssignment.worker_name}</h3>
@@ -881,7 +881,7 @@ export default function ServicosPage() {
           <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
             <form
               onSubmit={submitReview}
-              className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
+              className="glass-card border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-center justify-between border-b border-outline-variant pb-3">
                 <div>

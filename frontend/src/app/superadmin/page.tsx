@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Building2, LogOut, Plus, Power, ArrowRight, ShieldCheck } from "lucide-react";
 import { apiFetch, clearAuth, getStoredUser, getToken } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { Tenant } from "@/types";
 
 export default function SuperAdminPage() {
@@ -73,10 +74,10 @@ export default function SuperAdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface p-5 sm:p-7">
+    <div className="min-h-screen text-on-surface p-5 sm:p-7">
       <main className="max-w-5xl mx-auto flex flex-col gap-5">
         {/* Top Header Card */}
-        <header className="flex flex-wrap items-center justify-between gap-4 bg-surface-container-low border border-outline-variant rounded-[20px] p-5">
+        <header className="flex flex-wrap items-center justify-between gap-4 glass-card border border-outline-variant rounded-[20px] p-5">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
@@ -98,6 +99,7 @@ export default function SuperAdminPage() {
             >
               Abrir Painel Empresa <ArrowRight className="w-4 h-4" />
             </Link>
+            <ThemeToggle variant="icon" />
             <button
               onClick={() => {
                 clearAuth();
@@ -135,7 +137,7 @@ export default function SuperAdminPage() {
           ].map((k) => (
             <article
               key={k.l}
-              className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex flex-col justify-between gap-2"
+              className="glass-card border border-outline-variant rounded-2xl p-5 flex flex-col justify-between gap-2"
             >
               <span className="text-[12px] font-medium text-on-surface-variant">{k.l}</span>
               <p className="text-[28px] md:text-[36px] font-semibold leading-[1.16] tracking-[-0.75px] text-on-surface tabular-nums">
@@ -146,7 +148,7 @@ export default function SuperAdminPage() {
         </section>
 
         {/* Create Tenant Form Card */}
-        <section className="bg-surface-container-low border border-outline-variant rounded-[20px] p-5">
+        <section className="glass-card border border-outline-variant rounded-[20px] p-5">
           <form
             onSubmit={createTenant}
             className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end"
@@ -195,7 +197,7 @@ export default function SuperAdminPage() {
         </section>
 
         {/* Tenants List Card */}
-        <section className="bg-surface-container-low border border-outline-variant rounded-[20px] divide-y divide-outline-variant">
+        <section className="glass-card border border-outline-variant rounded-[20px] divide-y divide-outline-variant">
           {tenants.map((t) => (
             <div
               key={t.id}

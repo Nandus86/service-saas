@@ -204,7 +204,7 @@ export default function FinanceiroPage() {
       )}
 
       {/* Filters */}
-      <div className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-wrap gap-3 items-end">
+      <div className="glass-card rounded-[20px] border border-outline-variant p-4 flex flex-wrap gap-3 items-end">
         <label className="flex flex-col gap-1">
           <span className="text-[12px] font-medium text-on-surface-variant">Data Início</span>
           <input
@@ -252,7 +252,7 @@ export default function FinanceiroPage() {
         </label>
       </div>
 
-      <div className="bg-surface-container-low rounded-[20px] border border-outline-variant overflow-x-auto">
+      <div className="glass-card rounded-[20px] border border-outline-variant overflow-x-auto">
         <table className="w-full text-[14px] text-left">
           <thead className="bg-surface-container text-[12px] font-medium text-on-surface-variant border-b border-outline-variant">
             <tr>
@@ -360,7 +360,7 @@ export default function FinanceiroPage() {
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveAdjust}
-            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4"
+            className="glass-card border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4"
           >
             <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>

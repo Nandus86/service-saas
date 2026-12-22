@@ -121,7 +121,7 @@ export default function WorkerVagasPage() {
           Novos Convites ({pendingOffers.length})
         </h2>
         {pendingOffers.length === 0 ? (
-          <p className="text-[13px] text-on-surface-variant bg-surface-container-low rounded-[20px] border border-outline-variant p-4">
+          <p className="text-[13px] text-on-surface-variant glass-card rounded-[20px] border border-outline-variant p-4">
             Nenhum convite pendente no momento.
           </p>
         ) : (
@@ -129,7 +129,7 @@ export default function WorkerVagasPage() {
             {pendingOffers.map((o) => (
               <article
                 key={o.id}
-                className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
+                className="glass-card rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
               >
                 <div>
                   <p className="font-semibold text-[15px] text-on-surface">{o.job_title}</p>
@@ -171,7 +171,7 @@ export default function WorkerVagasPage() {
             return (
               <article
                 key={a.id}
-                className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
+                className="glass-card rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -225,7 +225,7 @@ export default function WorkerVagasPage() {
           <h2 className="text-[12px] font-medium text-on-surface-variant px-1">
             Histórico de Convites
           </h2>
-          <div className="bg-surface-container-low rounded-[20px] border border-outline-variant divide-y divide-outline-variant px-4">
+          <div className="glass-card rounded-[20px] border border-outline-variant divide-y divide-outline-variant px-4">
             {pastOffers.map((o) => (
               <div key={o.id} className="py-2.5 flex items-center justify-between text-[13px]">
                 <span className="truncate pr-2 text-on-surface">{o.job_title}</span>
@@ -240,7 +240,7 @@ export default function WorkerVagasPage() {
 
       {chatAssign && (
         <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-end sm:items-center justify-center">
-          <div className="bg-surface-container-low border border-outline-variant w-full max-w-md rounded-t-[20px] sm:rounded-[20px] p-4 flex flex-col gap-3">
+          <div className="glass-card border border-outline-variant w-full max-w-md rounded-t-[20px] sm:rounded-[20px] p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between border-b border-outline-variant pb-2.5">
               <p className="font-semibold text-[14px] text-on-surface">{chatAssign.work_site_name}</p>
               <button

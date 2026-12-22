@@ -146,7 +146,7 @@ export default function ConfiguracoesPage() {
 
       <form
         onSubmit={handleSave}
-        className="bg-surface-container-low rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4"
+        className="glass-card rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4"
       >
         <div className="grid sm:grid-cols-2 gap-3.5">
           <label className="flex flex-col gap-1">
@@ -213,7 +213,7 @@ export default function ConfiguracoesPage() {
       </form>
 
       {/* Equipe Gestora & Mestres de Obras */}
-      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4">
+      <section className="glass-card rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-semibold text-on-surface">Equipe Gestora &amp; Mestres de Obras</h2>

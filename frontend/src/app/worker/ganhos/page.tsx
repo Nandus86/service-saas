@@ -21,7 +21,7 @@ export default function WorkerGanhosPage() {
   return (
     <div className="flex flex-col gap-4">
       <section className="grid grid-cols-2 gap-3">
-        <article className="bg-surface-container-low border border-outline-variant rounded-2xl p-4">
+        <article className="glass-card border border-outline-variant rounded-2xl p-4">
           <p className="text-[12px] font-medium text-on-surface-variant">A Receber</p>
           <p className="text-[22px] font-semibold text-on-surface mt-1 tabular-nums">
             R$ {totalOpen.toFixed(2)}
@@ -40,11 +40,11 @@ export default function WorkerGanhosPage() {
           Histórico de Diárias
         </h2>
         {summaries.length === 0 ? (
-          <p className="text-[13px] text-on-surface-variant bg-surface-container-low rounded-[20px] border border-outline-variant p-4">
+          <p className="text-[13px] text-on-surface-variant glass-card rounded-[20px] border border-outline-variant p-4">
             Nenhum dia trabalhado registrado ainda.
           </p>
         ) : (
-          <div className="bg-surface-container-low rounded-[20px] border border-outline-variant divide-y divide-outline-variant">
+          <div className="glass-card rounded-[20px] border border-outline-variant divide-y divide-outline-variant">
             {summaries.map((s) => (
               <div key={s.id} className="p-4 flex items-center justify-between gap-2">
                 <div>

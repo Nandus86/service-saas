@@ -157,7 +157,7 @@ export default function WorkerPunchPage() {
   return (
     <div className="flex flex-col gap-3">
       {!activeAssign ? (
-        <section className="bg-surface-container-low rounded-[20px] border border-outline-variant p-6 text-center flex flex-col items-center gap-2">
+        <section className="glass-card rounded-[20px] border border-outline-variant p-6 text-center flex flex-col items-center gap-2">
           <Clock className="w-9 h-9 text-on-surface-variant" />
           <h2 className="text-[18px] font-semibold text-on-surface">Nenhuma obra ativa agora</h2>
           <p className="text-[14px] text-on-surface-variant">
@@ -181,7 +181,7 @@ export default function WorkerPunchPage() {
           )}
 
           {/* Obra de Hoje Soft Card */}
-          <section className="bg-surface-container-low border border-outline-variant rounded-2xl p-5 flex flex-col gap-2">
+          <section className="glass-card border border-outline-variant rounded-2xl p-5 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="px-2.5 py-0.5 rounded bg-surface-container text-on-surface text-[12px] font-medium">
                 Obra de Hoje
@@ -212,7 +212,7 @@ export default function WorkerPunchPage() {
           </section>
 
           {/* Primary Punch Card */}
-          <section className="bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-4">
+          <section className="glass-card border border-outline-variant rounded-[20px] p-5 flex flex-col gap-4">
             <label className="flex items-center justify-center gap-2 border border-dashed border-outline rounded-xl py-3 px-4 bg-surface cursor-pointer hover:bg-surface-container transition-colors">
               <Camera className="w-5 h-5 text-on-surface-variant" />
               <span className="text-[13px] font-medium text-on-surface">
@@ -272,7 +272,7 @@ export default function WorkerPunchPage() {
           </section>
 
           {/* Marcações de Hoje */}
-          <section className="bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-2">
+          <section className="glass-card border border-outline-variant rounded-[20px] p-5 flex flex-col gap-2">
             <h2 className="text-[13px] font-medium text-on-surface-variant">Marcações de Hoje</h2>
             {assignEntries.length === 0 ? (
               <p className="text-[13px] text-on-surface-variant py-1">

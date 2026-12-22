@@ -19,8 +19,8 @@ export default function HomePage() {
   }, [router]);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-surface text-on-surface">
-      <div className="flex flex-col items-center gap-3">
+    <div className="min-h-screen flex items-center justify-center text-on-surface p-4">
+      <div className="glass-card border border-outline-variant rounded-[20px] px-8 py-6 flex flex-col items-center gap-3">
         <div className="w-11 h-11 rounded-xl bg-primary text-on-primary flex items-center justify-center">
           <HardHat className="w-6 h-6" />
         </div>

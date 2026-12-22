@@ -19,11 +19,13 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F4F5F7",
+  themeColor: "#111214",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
 };
+
+const THEME_INIT_SCRIPT = `(function(){try{if(localStorage.getItem('servicesaas-theme')==='light'){document.documentElement.classList.remove('dark');}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -31,8 +33,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR" className={inter.variable}>
-      <body className="antialiased min-h-screen bg-surface text-on-surface font-sans">
+    <html lang="pt-BR" className={`${inter.variable} dark`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="antialiased min-h-screen text-on-surface font-sans">
         {children}
       </body>
     </html>

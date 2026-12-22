@@ -205,21 +205,21 @@ export default function PontoAdminPage() {
 
       {/* Live summary bar */}
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <article className="bg-surface-container-low rounded-2xl border border-outline-variant p-4">
+        <article className="glass-card rounded-2xl border border-outline-variant p-4">
           <p className="text-[12px] font-medium text-on-surface-variant">Entradas Hoje</p>
           <p className="text-[24px] font-semibold text-on-surface mt-0.5 tabular-nums">{countCheckIn}</p>
         </article>
-        <article className="bg-surface-container-low rounded-2xl border border-outline-variant p-4">
+        <article className="glass-card rounded-2xl border border-outline-variant p-4">
           <p className="text-[12px] font-medium text-on-surface-variant">Em Almoço Hoje</p>
           <p className="text-[24px] font-semibold text-on-surface mt-0.5 tabular-nums">{countBreak}</p>
         </article>
-        <article className="bg-surface-container-low rounded-2xl border border-outline-variant p-4">
+        <article className="glass-card rounded-2xl border border-outline-variant p-4">
           <p className="text-[12px] font-medium text-on-surface-variant">Saídas Hoje</p>
           <p className="text-[24px] font-semibold text-on-surface mt-0.5 tabular-nums">{countOut}</p>
         </article>
         <article
           className={`rounded-2xl border border-outline-variant p-4 ${
-            countPending > 0 ? "bg-warning-container text-on-warning-container" : "bg-surface-container-low"
+            countPending > 0 ? "bg-warning-container text-on-warning-container" : "glass-card"
           }`}
         >
           <p className={`text-[12px] font-medium ${countPending > 0 ? "" : "text-on-surface-variant"}`}>
@@ -303,7 +303,7 @@ export default function PontoAdminPage() {
       {showOvertime && (
         <form
           onSubmit={handleOvertime}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-5 gap-3 items-end"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-5 gap-3 items-end"
         >
           <label className="sm:col-span-2 flex flex-col gap-1">
             <span className="text-[13px] font-medium text-on-surface">Alocação / Trabalhador</span>
@@ -369,7 +369,7 @@ export default function PontoAdminPage() {
       {showManual && (
         <form
           onSubmit={handleManual}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-5 gap-3 items-end"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-5 gap-3 items-end"
         >
           <label className="sm:col-span-2 flex flex-col gap-1">
             <span className="text-[13px] font-medium text-on-surface">Alocação / Trabalhador</span>
@@ -421,7 +421,7 @@ export default function PontoAdminPage() {
         </form>
       )}
 
-      <div className="bg-surface-container-low rounded-[20px] border border-outline-variant overflow-x-auto">
+      <div className="glass-card rounded-[20px] border border-outline-variant overflow-x-auto">
         <table className="w-full text-[14px] text-left">
           <thead className="bg-surface-container text-[12px] font-medium text-on-surface-variant border-b border-outline-variant">
             <tr>
@@ -526,7 +526,7 @@ export default function PontoAdminPage() {
           onClick={() => setPreviewPhoto(null)}
         >
           <div
-            className="bg-surface-container-low border border-outline-variant rounded-[20px] p-3.5 max-w-sm w-full flex flex-col gap-3"
+            className="glass-card border border-outline-variant rounded-[20px] p-3.5 max-w-sm w-full flex flex-col gap-3"
             onClick={(ev) => ev.stopPropagation()}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}

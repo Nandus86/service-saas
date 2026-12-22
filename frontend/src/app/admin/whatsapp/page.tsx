@@ -209,7 +209,7 @@ export default function WhatsAppAdminPage() {
       {showNew && !isSupervisor && (
         <form
           onSubmit={handleCreateInstance}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-3 gap-3"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-3 gap-3"
         >
           <input required placeholder="Nome (ex: WhatsApp Principal)" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
           <select value={provider} onChange={(e) => setProvider(e.target.value)} className={inputCls}>
@@ -236,7 +236,7 @@ export default function WhatsAppAdminPage() {
           {instances.map((inst) => (
             <article
               key={inst.id}
-              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3"
+              className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -278,7 +278,7 @@ export default function WhatsAppAdminPage() {
       )}
 
       {/* Interactive WhatsApp Simulator */}
-      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant overflow-hidden">
+      <section className="glass-card rounded-[20px] border border-outline-variant overflow-hidden">
         <div className="bg-surface-container border-b border-outline-variant px-5 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -325,8 +325,8 @@ export default function WhatsAppAdminPage() {
           </div>
         </div>
 
-        {/* Preserved WhatsApp chat thread canvas for realism */}
-        <div className="h-80 overflow-y-auto p-4 bg-[#efeae2] space-y-2.5">
+        {/* Strictly monochromatic chat feed (Light Glass & Dark Glass) */}
+        <div className="h-80 overflow-y-auto p-4 bg-surface space-y-2.5">
           {messages.length === 0 ? (
             <p className="text-[13px] text-center text-on-surface-variant mt-10">
               Envie &quot;Oi&quot; para iniciar o cadastro via WhatsApp ou teste &quot;MENU&quot; / &quot;PONTO&quot; / &quot;1&quot;.
@@ -337,8 +337,8 @@ export default function WhatsAppAdminPage() {
                 key={m.id}
                 className={`max-w-[78%] rounded-xl px-3.5 py-2 text-[13px] ${
                   m.direction === "INBOUND"
-                    ? "ml-auto bg-[#d9fdd3] text-on-surface"
-                    : "bg-surface-container-low border border-outline-variant/60 text-on-surface"
+                    ? "ml-auto bg-primary-container text-on-primary-container"
+                    : "bg-surface-container-low border border-outline-variant text-on-surface"
                 }`}
               >
                 <p className="whitespace-pre-wrap">{m.content}</p>

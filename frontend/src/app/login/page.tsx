@@ -18,6 +18,7 @@ import {
   FileText,
 } from "lucide-react";
 import { apiFetch, homeRouteForRole, saveAuth } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { AuthResponse } from "@/types";
 
 export default function LoginPage() {
@@ -145,10 +146,11 @@ export default function LoginPage() {
   const busy = loading || demoLoading !== null;
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-5 sm:p-7">
+    <div className="min-h-screen text-on-surface flex items-center justify-center p-5 sm:p-7">
+      <ThemeToggle variant="floating" />
       <main className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Left Minimalist Brand Column */}
-        <section className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-[20px] p-7 flex flex-col justify-between gap-7">
+        <section className="lg:col-span-5 bg-surface-container/75 backdrop-blur-xl border border-outline-variant rounded-[20px] p-7 flex flex-col justify-between gap-7">
           <div className="flex flex-col gap-5">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -192,7 +194,7 @@ export default function LoginPage() {
         </section>
 
         {/* Right Auth Card */}
-        <section className="lg:col-span-7 bg-surface-container-low border border-outline-variant rounded-[20px] p-7 flex flex-col justify-between gap-5">
+        <section className="lg:col-span-7 glass-card border border-outline-variant rounded-[20px] p-7 flex flex-col justify-between gap-5">
           <div className="flex flex-col gap-5">
             {/* Segmented Horizontal Tabs */}
             <div

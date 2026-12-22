@@ -19,6 +19,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { apiFetch, clearAuth, getStoredUser, getToken } from "@/lib/api";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import type { User } from "@/types";
 
 const ALL_NAV_ITEMS = [
@@ -75,9 +76,9 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     : "Painel Empregador";
 
   return (
-    <div className="min-h-screen flex bg-surface text-on-surface">
+    <div className="min-h-screen flex text-on-surface">
       {/* Quiet Minimalist Sidebar Desktop */}
-      <aside className="hidden lg:flex w-60 bg-surface-container-low border-r border-outline-variant min-h-screen flex-col justify-between shrink-0 p-3">
+      <aside className="hidden lg:flex w-60 glass-card border-r border-outline-variant min-h-screen flex-col justify-between shrink-0 p-3">
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-2.5 px-2 py-1">
             <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -128,13 +129,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </nav>
         </div>
 
-        <div className="border-t border-outline-variant pt-3 flex flex-col gap-2.5">
-          <div className="px-1">
+        <div className="border-t border-outline-variant pt-3 flex flex-col gap-2">
+          <div className="px-1 mb-0.5">
             <p className="text-[14px] font-semibold text-on-surface truncate">
               {user?.full_name || "Carregando..."}
             </p>
             <p className="text-[12px] font-medium text-on-surface-variant">{user?.role}</p>
           </div>
+          <ThemeToggle variant="full" />
           <button
             onClick={handleLogout}
             className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium transition-colors cursor-pointer"
@@ -148,7 +150,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="w-64 bg-surface-container-low border-r border-outline-variant text-on-surface flex flex-col justify-between p-4">
+          <div className="w-64 glass-card border-r border-outline-variant text-on-surface flex flex-col justify-between p-4">
             <div className="flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -207,20 +209,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 )}
               </nav>
             </div>
-            <button
-              onClick={handleLogout}
-              className="mt-4 inline-flex items-center justify-center gap-1.5 bg-surface-container border border-outline-variant text-on-surface py-2 rounded-[10px] text-[13px] font-medium"
-            >
-              <LogOut className="w-4 h-4" /> Sair
-            </button>
+            <div className="flex flex-col gap-2 mt-4">
+              <ThemeToggle variant="full" />
+              <button
+                onClick={handleLogout}
+                className="inline-flex items-center justify-center gap-1.5 bg-surface-container border border-outline-variant text-on-surface py-2 rounded-[10px] text-[13px] font-medium"
+              >
+                <LogOut className="w-4 h-4" /> Sair
+              </button>
+            </div>
           </div>
-          <div className="flex-1 bg-on-surface/25" onClick={() => setMobileOpen(false)} />
+          <div className="flex-1 bg-black/40 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
         </div>
       )}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="lg:hidden bg-surface-container-low border-b border-outline-variant text-on-surface px-4 py-3 flex items-center justify-between sticky top-0 z-20">
+        <header className="lg:hidden glass-card border-b border-outline-variant text-on-surface px-4 py-3 flex items-center justify-between sticky top-0 z-20">
           <button
             onClick={() => setMobileOpen(true)}
             aria-label="Abrir menu"
@@ -231,12 +236,15 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <span className="font-semibold text-[14px]">
             {isSupervisor ? "Mestre de Obras" : "ServiceSAAS"}
           </span>
-          <button
-            onClick={handleLogout}
-            className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
-          >
-            Sair
-          </button>
+          <div className="flex items-center gap-2">
+            <ThemeToggle variant="icon" />
+            <button
+              onClick={handleLogout}
+              className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface"
+            >
+              Sair
+            </button>
+          </div>
         </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1280px] w-full mx-auto">
           {children}

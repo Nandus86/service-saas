@@ -133,7 +133,7 @@ export default function AdminDashboardPage() {
             <article
               key={c.label}
               className={`rounded-2xl border border-outline-variant p-3.5 flex flex-col justify-between gap-2 ${
-                c.highlight ? "bg-surface-container" : "bg-surface-container-low"
+                c.highlight ? "bg-surface-container/80 backdrop-blur-xl" : "glass-card"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -159,7 +159,7 @@ export default function AdminDashboardPage() {
       {/* Asymmetric 2-Column Workspace */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left: Pending Punch Approvals */}
-        <article className="lg:col-span-7 bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
+        <article className="lg:col-span-7 glass-card border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
           <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
             <div className="flex items-center gap-2">
               <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.2px] text-on-surface">
@@ -225,7 +225,7 @@ export default function AdminDashboardPage() {
         </article>
 
         {/* Right: Active Assignments */}
-        <article className="lg:col-span-5 bg-surface-container-low border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
+        <article className="lg:col-span-5 glass-card border border-outline-variant rounded-[20px] p-5 flex flex-col gap-3">
           <header className="flex items-center justify-between gap-2 pb-3 border-b border-outline-variant">
             <h2 className="text-[18px] font-semibold leading-6 tracking-[-0.2px] text-on-surface">
               Trabalhadores Escalados

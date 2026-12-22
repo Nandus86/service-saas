@@ -178,7 +178,7 @@ export default function ObrasPage() {
       {showForm && (
         <form
           onSubmit={handleSubmit}
-          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+          className="glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
         >
           <h2 className="text-[18px] font-semibold text-on-surface">
             {editingSite ? `Editar Obra: ${editingSite.name}` : "Cadastrar Nova Obra"}
@@ -308,7 +308,7 @@ export default function ObrasPage() {
         {sites.map((site) => (
           <article
             key={site.id}
-            className={`bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3 ${
+            className={`glass-card rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3 ${
               site.is_active ? "" : "opacity-65"
             }`}
           >
