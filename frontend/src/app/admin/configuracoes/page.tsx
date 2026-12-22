@@ -112,118 +112,143 @@ export default function ConfiguracoesPage() {
     await loadStaff();
   }
 
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Configurações da Empresa</h1>
-        <p className="text-sm text-slate-500">
-          Regras de ponto,matching e gestão de equipe para <strong>{tenant?.name}</strong>.
+    <div className="max-w-3xl flex flex-col gap-5">
+      <header>
+        <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+          Configurações da Empresa
+        </h1>
+        <p className="text-[14px] text-on-surface-variant">
+          Regras de ponto, matching e gestão de equipe para <strong>{tenant?.name}</strong>.
         </p>
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success-container text-on-success-container"
+              : "bg-error-container text-on-error-container"
           }`}
         >
           {feedback.msg}
         </div>
       )}
 
-      <form onSubmit={handleSave} className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-sm">
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Nome da Empresa</label>
-            <input required value={companyName} onChange={(e) => setCompanyName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">CNPJ / CPF</label>
-            <input value={document} onChange={(e) => setDocument(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Raio Padrão de Geofence (m)</label>
-            <input type="number" value={defaultRadius} onChange={(e) => setDefaultRadius(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tolerância de Atraso (min)</label>
-            <input type="number" value={lateTolerance} onChange={(e) => setLateTolerance(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Tamanho da Onda de Disparo</label>
-            <input type="number" min={1} max={50} value={waveSize} onChange={(e) => setWaveSize(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">Validade do Convite (min)</label>
-            <input type="number" min={5} value={offerTtl} onChange={(e) => setOfferTtl(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          </div>
+      <form
+        onSubmit={handleSave}
+        className="bg-surface-container-low rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4"
+      >
+        <div className="grid sm:grid-cols-2 gap-3.5">
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Nome da Empresa</span>
+            <input required value={companyName} onChange={(e) => setCompanyName(e.target.value)} className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">CNPJ / CPF</span>
+            <input value={document} onChange={(e) => setDocument(e.target.value)} className={inputCls} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Raio Padrão de Geofence (m)</span>
+            <input type="number" value={defaultRadius} onChange={(e) => setDefaultRadius(e.target.value)} className={`${inputCls} tabular-nums`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Tolerância de Atraso (min)</span>
+            <input type="number" value={lateTolerance} onChange={(e) => setLateTolerance(e.target.value)} className={`${inputCls} tabular-nums`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Tamanho da Onda de Disparo</span>
+            <input type="number" min={1} max={50} value={waveSize} onChange={(e) => setWaveSize(e.target.value)} className={`${inputCls} tabular-nums`} />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-[13px] font-medium text-on-surface">Validade do Convite (min)</span>
+            <input type="number" min={5} value={offerTtl} onChange={(e) => setOfferTtl(e.target.value)} className={`${inputCls} tabular-nums`} />
+          </label>
         </div>
 
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={requireSelfie} onChange={(e) => setRequireSelfie(e.target.checked)} />
-          Exigir selfie ao bater ponto por padrão
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={useMarketplace} onChange={(e) => setUseMarketplace(e.target.checked)} />
-          Buscar também trabalhadores públicos do marketplace ao abrir vagas
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={allowDirectContact} onChange={(e) => setAllowDirectContact(e.target.checked)} />
-          Liberar número direto do empregador após aceite
-        </label>
+        <div className="flex flex-col gap-2.5 bg-surface-container border border-outline-variant rounded-xl p-4 text-[13px] text-on-surface">
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" checked={requireSelfie} onChange={(e) => setRequireSelfie(e.target.checked)} className="accent-primary w-4 h-4" />
+            Exigir selfie ao bater ponto por padrão
+          </label>
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" checked={useMarketplace} onChange={(e) => setUseMarketplace(e.target.checked)} className="accent-primary w-4 h-4" />
+            Buscar também trabalhadores públicos do marketplace ao abrir vagas
+          </label>
+          <label className="flex items-center gap-2.5 cursor-pointer">
+            <input type="checkbox" checked={allowDirectContact} onChange={(e) => setAllowDirectContact(e.target.checked)} className="accent-primary w-4 h-4" />
+            Liberar número direto do empregador após aceite
+          </label>
+        </div>
 
-        <button type="submit" className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-5 py-2.5 rounded-lg">
-          Salvar Alterações
-        </button>
+        <div>
+          <button
+            type="submit"
+            className="bg-primary hover:opacity-95 text-on-primary font-medium text-[13px] px-5 py-2.5 rounded-[10px] cursor-pointer transition"
+          >
+            Salvar Alterações
+          </button>
+        </div>
       </form>
 
       {/* Equipe Gestora & Mestres de Obras */}
-      <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-sm">
-        <div className="flex items-center justify-between">
+      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant p-6 flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-bold text-slate-900">Equipe Gestora &amp; Mestres de Obras</h2>
-            <p className="text-xs text-slate-500">Cadastre mestres de obras (SUPERVISOR) ou novos gestores.</p>
+            <h2 className="text-[18px] font-semibold text-on-surface">Equipe Gestora &amp; Mestres de Obras</h2>
+            <p className="text-[12px] text-on-surface-variant">
+              Cadastre mestres de obras (SUPERVISOR) ou novos gestores.
+            </p>
           </div>
           <button
             onClick={() => setShowNewStaff(!showNewStaff)}
-            className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5"
+            className="bg-primary hover:opacity-95 text-on-primary text-[13px] font-medium px-3.5 py-2 rounded-[10px] flex items-center gap-1.5 cursor-pointer transition"
           >
             <UserPlus className="w-4 h-4" /> Adicionar Membro
           </button>
         </div>
 
         {showNewStaff && (
-          <form onSubmit={handleCreateStaff} className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid sm:grid-cols-2 gap-3">
-            <input required placeholder="Nome completo" value={staffName} onChange={(e) => setStaffName(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-            <input required type="email" placeholder="E-mail de acesso" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-            <input placeholder="WhatsApp (opcional)" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-            <input required type="password" minLength={6} placeholder="Senha (mín. 6)" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm" />
-            <select value={staffRole} onChange={(e) => setStaffRole(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+          <form
+            onSubmit={handleCreateStaff}
+            className="bg-surface-container border border-outline-variant rounded-xl p-4 grid sm:grid-cols-2 gap-3"
+          >
+            <input required placeholder="Nome completo" value={staffName} onChange={(e) => setStaffName(e.target.value)} className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:outline-none" />
+            <input required type="email" placeholder="E-mail de acesso" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:outline-none" />
+            <input placeholder="WhatsApp (opcional)" value={staffPhone} onChange={(e) => setStaffPhone(e.target.value)} className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[14px] text-on-surface tabular-nums focus:border-primary focus:outline-none" />
+            <input required type="password" minLength={6} placeholder="Senha (mín. 6)" value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:outline-none" />
+            <select value={staffRole} onChange={(e) => setStaffRole(e.target.value)} className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:outline-none">
               <option value="SUPERVISOR">Mestre de Obras (SUPERVISOR)</option>
               <option value="EMPLOYER">Empregador (EMPLOYER)</option>
               <option value="TENANT_ADMIN">Administrador (TENANT_ADMIN)</option>
             </select>
-            <button type="submit" className="bg-amber-500 text-slate-950 font-semibold text-sm rounded-lg py-2">
+            <button
+              type="submit"
+              className="bg-primary hover:opacity-95 text-on-primary font-medium text-[13px] rounded-[10px] py-2 cursor-pointer transition"
+            >
               Criar Acesso
             </button>
           </form>
         )}
 
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-outline-variant">
           {staff.map((u) => (
-            <div key={u.id} className="py-3 flex items-center justify-between gap-2">
+            <div key={u.id} className="py-3 flex items-center justify-between gap-2 first:pt-1 last:pb-1">
               <div>
-                <p className="font-semibold text-sm text-slate-900">{u.full_name}</p>
-                <p className="text-xs text-slate-500">
-                  {u.email} • <strong>{u.role}</strong>
+                <p className="font-semibold text-[14px] text-on-surface">{u.full_name}</p>
+                <p className="text-[12px] text-on-surface-variant">
+                  {u.email} • <strong className="text-on-surface">{u.role}</strong>
                 </p>
               </div>
               <button
                 onClick={() => toggleStaffActive(u)}
-                className={`text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1 ${
-                  u.is_active ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-100" : "bg-slate-200 text-slate-600"
+                className={`text-[12px] font-medium px-3 py-1 rounded-full inline-flex items-center gap-1 cursor-pointer transition-opacity hover:opacity-90 ${
+                  u.is_active
+                    ? "bg-success-container text-on-success-container"
+                    : "bg-surface-container text-on-surface-variant"
                 }`}
               >
                 <Power className="w-3.5 h-3.5" />
@@ -232,7 +257,7 @@ export default function ConfiguracoesPage() {
             </div>
           ))}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

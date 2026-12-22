@@ -136,45 +136,50 @@ export default function FinanceiroPage() {
     .filter((s) => s.payment_status === "PAID")
     .reduce((acc, s) => acc + s.total_amount, 0);
 
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Fechamento Financeiro &amp; Espelho de Ponto</h1>
-          <p className="text-sm text-slate-500">
-            Em aberto: <strong className="text-amber-700">R$ {totalOpen.toFixed(2)}</strong> • Pago:{" "}
-            <strong className="text-emerald-700">R$ {totalPaid.toFixed(2)}</strong>
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Fechamento Financeiro &amp; Espelho de Ponto
+          </h1>
+          <p className="text-[14px] text-on-surface-variant tabular-nums">
+            Em aberto: <strong className="text-on-surface">R$ {totalOpen.toFixed(2)}</strong> • Pago:{" "}
+            <strong className="text-success">R$ {totalPaid.toFixed(2)}</strong>
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             onClick={() => handleExport("pdf")}
-            className="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-surface-container-low border border-outline-variant hover:bg-surface-container text-on-surface text-[13px] font-medium cursor-pointer transition-colors"
           >
             <Download className="w-4 h-4" /> Exportar PDF
           </button>
           <button
             onClick={() => handleExport("csv")}
-            className="bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-surface-container-low border border-outline-variant hover:bg-surface-container text-on-surface text-[13px] font-medium cursor-pointer transition-colors"
           >
             <Download className="w-4 h-4" /> Exportar CSV
           </button>
           <button
             onClick={markSelectedPaid}
             disabled={selectedIds.length === 0}
-            className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold px-4 py-2 rounded-lg flex items-center gap-1.5"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary hover:opacity-95 disabled:opacity-40 text-on-primary text-[13px] font-medium cursor-pointer disabled:cursor-not-allowed transition tabular-nums"
           >
             <CheckCircle2 className="w-4 h-4" /> Marcar Pago ({selectedIds.length})
           </button>
         </div>
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success-container text-on-success-container"
+              : "bg-error-container text-on-error-container"
           }`}
         >
           {feedback.msg}
@@ -182,37 +187,57 @@ export default function FinanceiroPage() {
       )}
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap gap-3 items-end">
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Data Início</label>
-          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Data Fim</label>
-          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs" />
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Obra</label>
-          <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+      <div className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-wrap gap-3 items-end">
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-medium text-on-surface-variant">Data Início</span>
+          <input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="rounded-[10px] border border-outline-variant bg-surface px-3 py-1.5 text-[13px] text-on-surface tabular-nums focus:border-primary focus:outline-none"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-medium text-on-surface-variant">Data Fim</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="rounded-[10px] border border-outline-variant bg-surface px-3 py-1.5 text-[13px] text-on-surface tabular-nums focus:border-primary focus:outline-none"
+          />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-medium text-on-surface-variant">Obra</span>
+          <select
+            value={siteFilter}
+            onChange={(e) => setSiteFilter(e.target.value)}
+            className="rounded-[10px] border border-outline-variant bg-surface px-3 py-1.5 text-[13px] text-on-surface focus:border-primary focus:outline-none"
+          >
             <option value="">Todas obras</option>
             {sites.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
-        </div>
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-500 mb-1">Status</label>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[12px] font-medium text-on-surface-variant">Status</span>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-[10px] border border-outline-variant bg-surface px-3 py-1.5 text-[13px] text-on-surface focus:border-primary focus:outline-none"
+          >
             <option value="">Todos</option>
             <option value="OPEN">Em aberto</option>
             <option value="PAID">Pago</option>
           </select>
-        </div>
+        </label>
       </div>
 
-      <div className="bg-white rounded-xl border border-slate-200 overflow-x-auto shadow-sm">
-        <table className="w-full text-sm text-left">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+      <div className="bg-surface-container-low rounded-[20px] border border-outline-variant overflow-x-auto">
+        <table className="w-full text-[14px] text-left">
+          <thead className="bg-surface-container text-[12px] font-medium text-on-surface-variant border-b border-outline-variant">
             <tr>
               <th className="px-4 py-3">
                 <input
@@ -220,6 +245,7 @@ export default function FinanceiroPage() {
                   checked={allOpenSelected}
                   onChange={toggleSelectAll}
                   title="Selecionar todos em aberto"
+                  className="accent-primary w-4 h-4"
                 />
               </th>
               <th className="px-4 py-3">Data</th>
@@ -232,56 +258,63 @@ export default function FinanceiroPage() {
               <th className="px-4 py-3 text-right">Ação</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-outline-variant">
             {summaries.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-sm text-slate-500">
+                <td colSpan={9} className="px-4 py-8 text-center text-[14px] text-on-surface-variant">
                   Nenhum fechamento encontrado.
                 </td>
               </tr>
             ) : (
               summaries.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50">
+                <tr key={s.id} className="hover:bg-surface/60 transition-colors">
                   <td className="px-4 py-3">
                     {s.payment_status !== "PAID" && (
                       <input
                         type="checkbox"
                         checked={selectedIds.includes(s.id)}
                         onChange={() => toggleSelect(s.id)}
+                        className="accent-primary w-4 h-4"
                       />
                     )}
                   </td>
-                  <td className="px-4 py-3 font-medium">{s.work_date}</td>
+                  <td className="px-4 py-3 font-medium text-on-surface tabular-nums">{s.work_date}</td>
                   <td className="px-4 py-3">
-                    <p className="font-semibold text-slate-900">{s.worker_name}</p>
-                    <p className="text-xs text-slate-500">PIX: {s.worker_pix || "Não informado"}</p>
+                    <p className="font-semibold text-on-surface">{s.worker_name}</p>
+                    <p className="text-[12px] text-on-surface-variant">PIX: {s.worker_pix || "Não informado"}</p>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">{s.work_site_name}</td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-4 py-3 text-on-surface-variant">{s.work_site_name}</td>
+                  <td className="px-4 py-3 text-on-surface-variant tabular-nums">
                     {Math.floor(s.worked_minutes / 60)}h{String(s.worked_minutes % 60).padStart(2, "0")}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-500">
-                    {s.bonus_amount > 0 && <span className="text-emerald-700 font-semibold">+R$ {s.bonus_amount.toFixed(2)} </span>}
-                    {s.deduction_amount > 0 && <span className="text-rose-700 font-semibold">-R$ {s.deduction_amount.toFixed(2)}</span>}
+                  <td className="px-4 py-3 text-[12px] text-on-surface-variant tabular-nums">
+                    {s.bonus_amount > 0 && (
+                      <span className="text-success font-medium">+R$ {s.bonus_amount.toFixed(2)} </span>
+                    )}
+                    {s.deduction_amount > 0 && (
+                      <span className="text-error font-medium">-R$ {s.deduction_amount.toFixed(2)}</span>
+                    )}
                     {s.bonus_amount === 0 && s.deduction_amount === 0 && "—"}
                   </td>
-                  <td className="px-4 py-3 font-bold text-slate-900">R$ {s.total_amount.toFixed(2)}</td>
+                  <td className="px-4 py-3 font-semibold text-on-surface tabular-nums">
+                    R$ {s.total_amount.toFixed(2)}
+                  </td>
                   <td className="px-4 py-3">
                     <span
-                      className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+                      className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full ${
                         s.payment_status === "PAID"
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-amber-100 text-amber-800"
+                          ? "bg-success-container text-on-success-container"
+                          : "bg-warning-container text-on-warning-container"
                       }`}
                     >
-                      {s.payment_status}
+                      {s.payment_status === "PAID" ? "Pago" : "Em aberto"}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
                     {s.payment_status !== "PAID" && (
                       <button
                         onClick={() => openAdjust(s)}
-                        className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1"
+                        className="text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface px-2.5 py-1.5 rounded-[10px] inline-flex items-center gap-1 cursor-pointer transition-colors"
                       >
                         <SlidersHorizontal className="w-3.5 h-3.5" /> Ajustar
                       </button>
@@ -296,53 +329,60 @@ export default function FinanceiroPage() {
 
       {/* Adjust Modal */}
       {adjusting && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveAdjust} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveAdjust}
+            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4"
+          >
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
-                <h3 className="font-bold text-slate-900">Ajustar Fechamento</h3>
-                <p className="text-xs text-slate-500">
+                <h3 className="text-[16px] font-semibold text-on-surface">Ajustar Fechamento</h3>
+                <p className="text-[12px] text-on-surface-variant tabular-nums">
                   {adjusting.worker_name} • {adjusting.work_date}
                 </p>
               </div>
-              <button type="button" onClick={() => setAdjusting(null)}>
+              <button
+                type="button"
+                onClick={() => setAdjusting(null)}
+                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold mb-1">Bônus / Adicional (R$)</label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Bônus / Adicional (R$)</span>
                 <input
                   type="number"
                   step="0.01"
                   value={bonusAmount}
                   onChange={(e) => setBonusAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputCls} tabular-nums`}
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Desconto / Vale (R$)</label>
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Desconto / Vale (R$)</span>
                 <input
                   type="number"
                   step="0.01"
                   value={deductionAmount}
                   onChange={(e) => setDeductionAmount(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputCls} tabular-nums`}
                 />
-              </div>
+              </label>
             </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">Observações</label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Observações</span>
               <input
                 value={adjustNotes}
                 onChange={(e) => setAdjustNotes(e.target.value)}
                 placeholder="Ex: Vale-refeição ou bônus produtividade"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-lg">
+            </label>
+            <p className="text-[13px] text-on-surface-variant bg-surface-container border border-outline-variant p-3 rounded-xl tabular-nums">
               Novo Total Estimado:{" "}
-              <strong>
+              <strong className="text-on-surface">
                 R${" "}
                 {(
                   adjusting.base_amount +
@@ -353,10 +393,17 @@ export default function FinanceiroPage() {
               </strong>
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setAdjusting(null)} className="px-4 py-2 text-sm text-slate-600">
+              <button
+                type="button"
+                onClick={() => setAdjusting(null)}
+                className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+              >
                 Cancelar
               </button>
-              <button type="submit" className="bg-amber-500 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg">
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium cursor-pointer"
+              >
                 Salvar Ajuste
               </button>
             </div>

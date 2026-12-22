@@ -139,31 +139,36 @@ export default function ObrasPage() {
     }
   }
 
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Obras &amp; Cercas Virtuais (Geofence)</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Obras &amp; Cercas Virtuais (Geofence)
+          </h1>
+          <p className="text-[14px] text-on-surface-variant">
             Defina a localização exata e o raio permitido para validação automática do ponto.
           </p>
         </div>
         {!isSupervisor && (
           <button
             onClick={startCreate}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 active:scale-[0.99] text-[13px] font-medium self-start sm:self-auto cursor-pointer transition"
           >
-            <Plus className="w-4 h-4" /> Nova Obra
+            <Plus className="w-[18px] h-[18px]" /> Nova Obra
           </button>
         )}
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success-container text-on-success-container"
+              : "bg-error-container text-on-error-container"
           }`}
         >
           {feedback.msg}
@@ -171,80 +176,83 @@ export default function ObrasPage() {
       )}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <h2 className="font-bold text-slate-900">
+        <form
+          onSubmit={handleSubmit}
+          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+        >
+          <h2 className="text-[18px] font-semibold text-on-surface">
             {editingSite ? `Editar Obra: ${editingSite.name}` : "Cadastrar Nova Obra"}
           </h2>
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Nome da Obra</label>
+          <div className="grid sm:grid-cols-2 gap-3.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Nome da Obra</span>
               <input
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Ex: Condomínio Bela Vista"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Endereço</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Endereço</span>
               <input
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Rua das Palmeiras, 400"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Bairro</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Bairro</span>
               <input
                 value={neighborhood}
                 onChange={(e) => setNeighborhood(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Cidade</span>
               <input
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Latitude</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Latitude</span>
               <input
                 required
                 value={latitude}
                 onChange={(e) => setLatitude(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputCls} tabular-nums`}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Longitude</label>
+            </label>
+            <div className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Longitude</span>
               <div className="flex gap-2">
                 <input
                   required
                   value={longitude}
                   onChange={(e) => setLongitude(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className={`${inputCls} tabular-nums`}
                 />
                 <button
                   type="button"
                   onClick={useCurrentGps}
                   title="Usar GPS atual"
-                  className="px-3 py-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700"
+                  className="px-3 py-2 bg-surface-container border border-outline-variant hover:bg-surface-container-high rounded-[10px] text-on-surface cursor-pointer transition-colors"
                 >
                   <Crosshair className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Raio Permitido (metros): <strong>{radius}m</strong>
-              </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface tabular-nums">
+                Raio Permitido: <strong>{radius}m</strong>
+              </span>
               <input
                 type="range"
                 min={30}
@@ -252,39 +260,43 @@ export default function ObrasPage() {
                 step={10}
                 value={radius}
                 onChange={(e) => setRadius(e.target.value)}
-                className="w-full accent-amber-500"
+                className="w-full accent-primary mt-2"
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Ponto de Referência</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Ponto de Referência</span>
               <input
                 value={referencePoint}
                 onChange={(e) => setReferencePoint(e.target.value)}
                 placeholder="Ex: Portão de serviço"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
+            </label>
           </div>
-          <label className="flex items-center gap-2 text-sm text-slate-700">
+          <label className="flex items-center gap-2.5 bg-surface-container border border-outline-variant rounded-xl px-3.5 py-2.5 text-[13px] text-on-surface cursor-pointer">
             <input
               type="checkbox"
               checked={requireSelfie}
               onChange={(e) => setRequireSelfie(e.target.checked)}
+              className="accent-primary w-4 h-4"
             />
             Exigir selfie ao bater ponto nesta obra
           </label>
           <div className="flex justify-end gap-2">
             <button
               type="button"
-              onClick={() => { setShowForm(false); resetForm(); }}
-              className="px-4 py-2 text-sm text-slate-600"
+              onClick={() => {
+                setShowForm(false);
+                resetForm();
+              }}
+              className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
             >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg disabled:opacity-50"
+              className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium disabled:opacity-50 cursor-pointer"
             >
               {saving ? "Salvando..." : editingSite ? "Atualizar Obra" : "Salvar Obra"}
             </button>
@@ -294,45 +306,54 @@ export default function ObrasPage() {
 
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
         {sites.map((site) => (
-          <div
+          <article
             key={site.id}
-            className={`bg-white rounded-xl border p-5 shadow-sm space-y-3 ${
-              site.is_active ? "border-slate-200" : "border-slate-200 opacity-65"
+            className={`bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3 ${
+              site.is_active ? "" : "opacity-65"
             }`}
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MapPin className="w-5 h-5 text-amber-500 shrink-0" />
-                <h3 className="font-bold text-slate-900">{site.name}</h3>
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+                    <MapPin className="w-[18px] h-[18px]" />
+                  </div>
+                  <h3 className="text-[14px] font-semibold text-on-surface truncate">
+                    {site.name}
+                  </h3>
+                </div>
+                <span
+                  className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full shrink-0 tabular-nums ${
+                    site.is_active
+                      ? "bg-success-container text-on-success-container"
+                      : "bg-surface-container text-on-surface-variant"
+                  }`}
+                >
+                  {site.is_active ? `Raio ${site.geofence_radius_meters}m` : "Inativa"}
+                </span>
               </div>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 ${
-                  site.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-200 text-slate-600"
-                }`}
-              >
-                {site.is_active ? `Raio ${site.geofence_radius_meters}m` : "Inativa"}
-              </span>
+              <p className="text-[14px] text-on-surface-variant">
+                {site.address}
+                {site.neighborhood ? ` — ${site.neighborhood}` : ""}, {site.city}
+              </p>
+              <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                GPS: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
+                {site.require_selfie ? " • Selfie obrigatória" : ""}
+              </p>
             </div>
-            <p className="text-sm text-slate-600">
-              {site.address} {site.neighborhood ? `— ${site.neighborhood}` : ""}, {site.city}
-            </p>
-            <p className="text-xs text-slate-400">
-              GPS: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}
-              {site.require_selfie ? " • Selfie obrigatória" : ""}
-            </p>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+            <div className="flex flex-wrap gap-2 pt-3 border-t border-outline-variant">
               <a
                 href={`https://www.google.com/maps?q=${site.latitude},${site.longitude}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1"
+                className="text-[12px] font-medium text-on-surface bg-surface-container border border-outline-variant hover:bg-surface-container-high px-2.5 py-1.5 rounded-[10px] inline-flex items-center gap-1 transition-colors"
               >
                 <ExternalLink className="w-3.5 h-3.5" /> Mapa
               </a>
               <button
                 type="button"
                 onClick={() => startEdit(site)}
-                className="text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1"
+                className="text-[12px] font-medium text-on-surface bg-surface-container border border-outline-variant hover:bg-surface-container-high px-2.5 py-1.5 rounded-[10px] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <Pencil className="w-3.5 h-3.5" /> Editar
               </button>
@@ -340,10 +361,10 @@ export default function ObrasPage() {
                 <button
                   type="button"
                   onClick={() => toggleActive(site)}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 ${
+                  className={`text-[12px] font-medium px-2.5 py-1.5 rounded-[10px] inline-flex items-center gap-1 cursor-pointer transition-opacity hover:opacity-90 ${
                     site.is_active
-                      ? "text-rose-700 bg-rose-50 hover:bg-rose-100"
-                      : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100"
+                      ? "bg-error-container text-on-error-container"
+                      : "bg-success-container text-on-success-container"
                   }`}
                 >
                   <Power className="w-3.5 h-3.5" />
@@ -351,7 +372,7 @@ export default function ObrasPage() {
                 </button>
               )}
             </div>
-          </div>
+          </article>
         ))}
       </div>
     </div>

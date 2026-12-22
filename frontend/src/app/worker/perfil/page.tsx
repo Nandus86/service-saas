@@ -37,7 +37,14 @@ export default function WorkerPerfilPage() {
   const [maxDistanceKm, setMaxDistanceKm] = useState("25");
   const [dailyRate, setDailyRate] = useState("150");
   const [pixKey, setPixKey] = useState("");
-  const [availabilityDays, setAvailabilityDays] = useState<string[]>(["MON", "TUE", "WED", "THU", "FRI", "SAT"]);
+  const [availabilityDays, setAvailabilityDays] = useState<string[]>([
+    "MON",
+    "TUE",
+    "WED",
+    "THU",
+    "FRI",
+    "SAT",
+  ]);
   const [isAvailable, setIsAvailable] = useState(true);
   const [isMarketplaceVisible, setIsMarketplaceVisible] = useState(true);
   const [saved, setSaved] = useState(false);
@@ -99,32 +106,44 @@ export default function WorkerPerfilPage() {
     }
   }
 
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <form onSubmit={handleSave} className="space-y-4 bg-white rounded-2xl border border-slate-200 p-4">
+    <form
+      onSubmit={handleSave}
+      className="flex flex-col gap-4 bg-surface-container-low rounded-[20px] border border-outline-variant p-5"
+    >
       <div>
-        <h2 className="font-bold text-slate-900">Meu Cadastro Profissional</h2>
-        <p className="text-xs text-slate-500">WhatsApp: {worker?.phone}</p>
+        <h2 className="text-[18px] font-semibold text-on-surface">Meu Cadastro Profissional</h2>
+        <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+          WhatsApp: {worker?.phone}
+        </p>
       </div>
 
-      {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+      {error && (
+        <p className="rounded-xl bg-error-container text-on-error-container border border-outline-variant px-3 py-2 text-[12px] font-medium">
+          {error}
+        </p>
+      )}
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Completo</label>
-        <input value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-      </div>
+      <label className="flex flex-col gap-1">
+        <span className="text-[13px] font-medium text-on-surface">Nome Completo</span>
+        <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} />
+      </label>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Minhas Funções</label>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-medium text-on-surface">Minhas Funções</span>
         <div className="flex flex-wrap gap-1.5">
           {SPECIALTIES.map((sp) => (
             <button
               key={sp}
               type="button"
               onClick={() => toggleSpec(sp)}
-              className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+              className={`text-[11px] font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
                 specialties.includes(sp)
-                  ? "bg-amber-500 border-amber-500 text-slate-950"
-                  : "bg-white border-slate-300 text-slate-600"
+                  ? "bg-primary border-primary text-on-primary"
+                  : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
               }`}
             >
               {sp}
@@ -134,44 +153,44 @@ export default function WorkerPerfilPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
-          <input value={city} onChange={(e) => setCity(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Bairro</label>
-          <input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Diária (R$)</label>
-          <input type="number" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Experiência (anos)</label>
-          <input type="number" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Raio máx. (km)</label>
-          <input type="number" value={maxDistanceKm} onChange={(e) => setMaxDistanceKm(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
-        <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">Chave PIX</label>
-          <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        </div>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Cidade</span>
+          <input value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Bairro</span>
+          <input value={neighborhood} onChange={(e) => setNeighborhood(e.target.value)} className={inputCls} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Diária (R$)</span>
+          <input type="number" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} className={`${inputCls} tabular-nums`} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Experiência (anos)</span>
+          <input type="number" value={experienceYears} onChange={(e) => setExperienceYears(e.target.value)} className={`${inputCls} tabular-nums`} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Raio máx. (km)</span>
+          <input type="number" value={maxDistanceKm} onChange={(e) => setMaxDistanceKm(e.target.value)} className={`${inputCls} tabular-nums`} />
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-[13px] font-medium text-on-surface">Chave PIX</span>
+          <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} className={inputCls} />
+        </label>
       </div>
 
-      <div>
-        <label className="block text-xs font-semibold text-slate-700 mb-1.5">Dias Disponíveis</label>
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] font-medium text-on-surface">Dias Disponíveis</span>
         <div className="grid grid-cols-7 gap-1">
           {WEEK_DAYS.map((d) => (
             <button
               key={d.key}
               type="button"
               onClick={() => toggleDay(d.key)}
-              className={`py-1.5 rounded-lg text-[10px] font-bold border ${
+              className={`py-2 rounded-[10px] text-[10px] font-semibold border cursor-pointer transition-colors ${
                 availabilityDays.includes(d.key)
-                  ? "bg-slate-900 border-slate-900 text-white"
-                  : "bg-white border-slate-300 text-slate-500"
+                  ? "bg-primary border-primary text-on-primary"
+                  : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
               }`}
             >
               {d.label}
@@ -180,36 +199,59 @@ export default function WorkerPerfilPage() {
         </div>
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={hasOwnTools} onChange={(e) => setHasOwnTools(e.target.checked)} />
-        Possuo ferramentas próprias
-      </label>
+      <div className="flex flex-col gap-2 text-[13px] text-on-surface">
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hasOwnTools}
+            onChange={(e) => setHasOwnTools(e.target.checked)}
+            className="accent-primary w-4 h-4"
+          />
+          Possuo ferramentas próprias
+        </label>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={isAvailable} onChange={(e) => setIsAvailable(e.target.checked)} />
-        Estou disponível para novos serviços
-      </label>
+        <label className="flex items-center gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={isAvailable}
+            onChange={(e) => setIsAvailable(e.target.checked)}
+            className="accent-primary w-4 h-4"
+          />
+          Estou disponível para novos serviços
+        </label>
+      </div>
 
-      <label className="flex items-start gap-2.5 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+      <label className="flex items-start gap-2.5 bg-surface-container border border-outline-variant rounded-xl p-3.5 text-[12px] cursor-pointer">
         <input
           type="checkbox"
           checked={isMarketplaceVisible}
           onChange={(e) => setIsMarketplaceVisible(e.target.checked)}
-          className="mt-0.5"
+          className="mt-0.5 accent-primary w-4 h-4"
         />
         <div>
-          <span className="font-bold text-slate-900 flex items-center gap-1">
-            {isMarketplaceVisible ? <Globe className="w-3.5 h-3.5 text-emerald-600" /> : <Lock className="w-3.5 h-3.5 text-slate-600" />}
+          <span className="font-semibold text-on-surface flex items-center gap-1.5">
+            {isMarketplaceVisible ? (
+              <Globe className="w-3.5 h-3.5 text-success" />
+            ) : (
+              <Lock className="w-3.5 h-3.5 text-on-surface-variant" />
+            )}
             Aparecer para outras empresas do SaaS
           </span>
-          <p className="text-slate-500 mt-0.5">
+          <p className="text-on-surface-variant mt-0.5">
             Se desmarcar, seu perfil fica privado e visível apenas para as empresas onde você já trabalha.
           </p>
         </div>
       </label>
 
-      {saved && <p className="text-xs font-bold text-emerald-700">Perfil atualizado com sucesso!</p>}
-      <button type="submit" className="w-full bg-amber-500 text-slate-950 font-bold py-2.5 rounded-xl text-sm">
+      {saved && (
+        <p className="rounded-xl bg-success-container text-on-success-container border border-outline-variant px-3 py-2 text-[12px] font-medium">
+          Perfil atualizado com sucesso!
+        </p>
+      )}
+      <button
+        type="submit"
+        className="w-full bg-primary hover:opacity-95 text-on-primary font-medium py-3 rounded-[10px] text-[13px] cursor-pointer transition"
+      >
         Salvar Perfil
       </button>
     </form>

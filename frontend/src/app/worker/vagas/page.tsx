@@ -5,6 +5,14 @@ import { Check, X, MessageCircle, CheckCircle2, Ban } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import type { ChatMessage, JobAssignment, JobOffer } from "@/types";
 
+const ASSIGNMENT_BADGE: Record<string, { label: string; cls: string }> = {
+  IN_PROGRESS: { label: "Em Obra", cls: "bg-success-container text-on-success-container" },
+  CONFIRMED: { label: "Confirmado", cls: "bg-surface-container text-on-surface" },
+  COMPLETED: { label: "Concluído", cls: "bg-surface-container-high text-on-surface" },
+  CANCELLED: { label: "Cancelado", cls: "bg-error-container text-on-error-container" },
+  WAITLIST: { label: "Lista Espera", cls: "bg-warning-container text-on-warning-container" },
+};
+
 export default function WorkerVagasPage() {
   const [offers, setOffers] = useState<JobOffer[]>([]);
   const [assignments, setAssignments] = useState<JobAssignment[]>([]);
@@ -95,136 +103,166 @@ export default function WorkerVagasPage() {
   const pastOffers = offers.filter((o) => o.status !== "SENT");
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col gap-4">
       {feedback && (
         <div
-          className={`rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${
+          className={`rounded-xl border border-outline-variant px-3.5 py-2.5 text-[13px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-amber-50 border-amber-200 text-amber-900"
+              ? "bg-success-container text-on-success-container"
+              : "bg-warning-container text-on-warning-container"
           }`}
         >
           {feedback.msg}
         </div>
       )}
 
-      <div>
-        <h2 className="font-bold text-slate-900 mb-2">Novos Convites ({pendingOffers.length})</h2>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-on-surface-variant px-1">
+          Novos Convites ({pendingOffers.length})
+        </h2>
         {pendingOffers.length === 0 ? (
-          <p className="text-xs text-slate-500 bg-white rounded-xl border border-slate-200 p-4">
+          <p className="text-[13px] text-on-surface-variant bg-surface-container-low rounded-[20px] border border-outline-variant p-4">
             Nenhum convite pendente no momento.
           </p>
         ) : (
-          <div className="space-y-3">
+          <div className="flex flex-col gap-2.5">
             {pendingOffers.map((o) => (
-              <div key={o.id} className="bg-white rounded-xl border border-amber-300 p-4 space-y-2 shadow-sm">
-                <p className="font-bold text-slate-900">{o.job_title}</p>
-                <p className="text-xs text-slate-600">
-                  {o.work_site_name} • Início: {o.start_date} • <strong>R$ {o.pay_rate?.toFixed(2)}</strong>
-                </p>
+              <article
+                key={o.id}
+                className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
+              >
+                <div>
+                  <p className="font-semibold text-[15px] text-on-surface">{o.job_title}</p>
+                  <p className="text-[13px] text-on-surface-variant tabular-nums mt-0.5">
+                    {o.work_site_name} • Início: {o.start_date} •{" "}
+                    <strong className="text-on-surface">R$ {o.pay_rate?.toFixed(2)}</strong>
+                  </p>
+                </div>
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <button
                     onClick={() => respondOffer(o.id, true)}
-                    className="bg-emerald-600 text-white font-bold text-xs py-2.5 rounded-lg flex items-center justify-center gap-1"
+                    className="bg-primary hover:opacity-95 text-on-primary font-medium text-[13px] py-2.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition"
                   >
                     <Check className="w-4 h-4" /> Aceitar
                   </button>
                   <button
                     onClick={() => respondOffer(o.id, false)}
-                    className="bg-slate-200 text-slate-800 font-bold text-xs py-2.5 rounded-lg flex items-center justify-center gap-1"
+                    className="bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface font-medium text-[13px] py-2.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
                   >
                     <X className="w-4 h-4" /> Recusar
                   </button>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         )}
-      </div>
+      </section>
 
-      <div>
-        <h2 className="font-bold text-slate-900 mb-2">Meus Serviços Escalados ({assignments.length})</h2>
-        <div className="space-y-3">
-          {assignments.map((a) => (
-            <div key={a.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-2.5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="font-bold text-sm text-slate-900">{a.job_title}</p>
-                  <p className="text-xs text-slate-500">{a.work_site_name}</p>
-                </div>
-                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100">{a.status}</span>
-              </div>
-              <p className="text-xs text-slate-600">
-                {a.start_date} a {a.end_date} • R$ {a.agreed_rate.toFixed(2)}
-                {a.day_before_confirmed_at && (
-                  <span className="ml-2 text-emerald-700 font-bold">• Presença confirmada ✓</span>
-                )}
-              </p>
-
-              {(a.status === "CONFIRMED" || a.status === "IN_PROGRESS") && (
-                <div className="flex gap-2">
-                  {!a.day_before_confirmed_at && (
-                    <button
-                      onClick={() => confirmPresence(a.id)}
-                      className="flex-1 text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-700 py-2 rounded-lg flex items-center justify-center gap-1"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" /> Confirmar Presença
-                    </button>
-                  )}
-                  <button
-                    onClick={() => cancelPresence(a.id)}
-                    className="flex-1 text-xs font-bold bg-rose-50 border border-rose-200 text-rose-700 py-2 rounded-lg flex items-center justify-center gap-1"
-                  >
-                    <Ban className="w-3.5 h-3.5" /> Imprevisto
-                  </button>
-                </div>
-              )}
-
-              <button
-                onClick={() => openChat(a)}
-                className="w-full text-xs font-semibold bg-slate-900 text-white py-2 rounded-lg flex items-center justify-center gap-1.5"
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-on-surface-variant px-1">
+          Meus Serviços Escalados ({assignments.length})
+        </h2>
+        <div className="flex flex-col gap-2.5">
+          {assignments.map((a) => {
+            const st = ASSIGNMENT_BADGE[a.status] ?? {
+              label: a.status,
+              cls: "bg-surface-container text-on-surface-variant",
+            };
+            return (
+              <article
+                key={a.id}
+                className="bg-surface-container-low rounded-[20px] border border-outline-variant p-4 flex flex-col gap-2.5"
               >
-                <MessageCircle className="w-3.5 h-3.5" /> Falar com Empregador pelo Sistema
-              </button>
-            </div>
-          ))}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-semibold text-[14px] text-on-surface">{a.job_title}</p>
+                    <p className="text-[12px] text-on-surface-variant">{a.work_site_name}</p>
+                  </div>
+                  <span className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full shrink-0 ${st.cls}`}>
+                    {st.label}
+                  </span>
+                </div>
+                <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                  {a.start_date} a {a.end_date} • R$ {a.agreed_rate.toFixed(2)}
+                  {a.day_before_confirmed_at && (
+                    <span className="ml-2 text-success font-semibold">• Presença confirmada</span>
+                  )}
+                </p>
+
+                {(a.status === "CONFIRMED" || a.status === "IN_PROGRESS") && (
+                  <div className="flex gap-2">
+                    {!a.day_before_confirmed_at && (
+                      <button
+                        onClick={() => confirmPresence(a.id)}
+                        className="flex-1 text-[12px] font-medium bg-success-container text-on-success-container py-2 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Confirmar Presença
+                      </button>
+                    )}
+                    <button
+                      onClick={() => cancelPresence(a.id)}
+                      className="flex-1 text-[12px] font-medium bg-error-container text-on-error-container py-2 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <Ban className="w-3.5 h-3.5" /> Imprevisto
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => openChat(a)}
+                  className="w-full text-[13px] font-medium bg-primary hover:opacity-95 text-on-primary py-2.5 rounded-[10px] flex items-center justify-center gap-1.5 cursor-pointer transition"
+                >
+                  <MessageCircle className="w-4 h-4" /> Falar com Empregador
+                </button>
+              </article>
+            );
+          })}
         </div>
-      </div>
+      </section>
 
       {pastOffers.length > 0 && (
-        <div>
-          <h2 className="font-bold text-slate-700 text-xs uppercase mb-2">Histórico de Convites</h2>
-          <div className="space-y-1.5">
+        <section className="flex flex-col gap-2">
+          <h2 className="text-[12px] font-medium text-on-surface-variant px-1">
+            Histórico de Convites
+          </h2>
+          <div className="bg-surface-container-low rounded-[20px] border border-outline-variant divide-y divide-outline-variant px-4">
             {pastOffers.map((o) => (
-              <div key={o.id} className="bg-white rounded-lg border border-slate-200 px-3 py-2 flex items-center justify-between text-xs">
-                <span className="truncate pr-2 text-slate-700">{o.job_title}</span>
-                <span className="font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600 shrink-0">{o.status}</span>
+              <div key={o.id} className="py-2.5 flex items-center justify-between text-[13px]">
+                <span className="truncate pr-2 text-on-surface">{o.job_title}</span>
+                <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant shrink-0">
+                  {o.status}
+                </span>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
       {chatAssign && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-          <div className="bg-white w-full max-w-md rounded-t-2xl sm:rounded-2xl p-4 space-y-3">
-            <div className="flex items-center justify-between border-b pb-2">
-              <p className="font-bold text-sm">{chatAssign.work_site_name}</p>
-              <button onClick={() => setChatAssign(null)} className="text-xs font-semibold text-slate-500">
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-end sm:items-center justify-center">
+          <div className="bg-surface-container-low border border-outline-variant w-full max-w-md rounded-t-[20px] sm:rounded-[20px] p-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-2.5">
+              <p className="font-semibold text-[14px] text-on-surface">{chatAssign.work_site_name}</p>
+              <button
+                onClick={() => setChatAssign(null)}
+                className="text-[12px] font-medium text-on-surface-variant hover:text-on-surface cursor-pointer"
+              >
                 Fechar
               </button>
             </div>
-            <div className="h-56 overflow-y-auto space-y-2 bg-slate-50 p-2.5 rounded-lg">
+            <div className="h-56 overflow-y-auto space-y-2 bg-surface border border-outline-variant p-3 rounded-xl">
               {messages.length === 0 ? (
-                <p className="text-xs text-center text-slate-400 mt-10">Nenhuma mensagem ainda.</p>
+                <p className="text-[13px] text-center text-on-surface-variant mt-10">
+                  Nenhuma mensagem ainda.
+                </p>
               ) : (
                 messages.map((m) => (
                   <div
                     key={m.id}
-                    className={`p-2 rounded-lg text-xs max-w-[85%] ${
+                    className={`p-2.5 rounded-xl text-[13px] max-w-[85%] ${
                       m.sender_role === "WORKER"
-                        ? "ml-auto bg-emerald-600 text-white"
-                        : "bg-white border border-slate-200 text-slate-800"
+                        ? "ml-auto bg-primary text-on-primary"
+                        : "bg-surface-container-low border border-outline-variant text-on-surface"
                     }`}
                   >
                     {m.content}
@@ -237,9 +275,12 @@ export default function WorkerVagasPage() {
                 value={msgText}
                 onChange={(e) => setMsgText(e.target.value)}
                 placeholder="Escreva sua mensagem..."
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="flex-1 rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface focus:border-primary focus:outline-none"
               />
-              <button type="submit" className="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs">
+              <button
+                type="submit"
+                className="bg-primary hover:opacity-95 text-on-primary font-medium px-4 py-2 rounded-[10px] text-[13px] cursor-pointer"
+              >
                 Enviar
               </button>
             </form>

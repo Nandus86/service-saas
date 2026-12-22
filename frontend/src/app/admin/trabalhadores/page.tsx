@@ -166,31 +166,36 @@ export default function TrabalhadoresPage() {
     }
   }
 
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Trabalhadores</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Trabalhadores
+          </h1>
+          <p className="text-[14px] text-on-surface-variant">
             Gerencie sua equipe própria (inclusive cadastros privados) ou busque profissionais no marketplace.
           </p>
         </div>
         {!isSupervisor && (
           <button
             onClick={() => setShowForm(!showForm)}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 active:scale-[0.99] text-[13px] font-medium self-start sm:self-auto cursor-pointer transition"
           >
-            <Plus className="w-4 h-4" /> Cadastrar Trabalhador
+            <Plus className="w-[18px] h-[18px]" /> Cadastrar Trabalhador
           </button>
         )}
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-red-50 border-red-200 text-red-700"
+              ? "bg-success-container text-on-success-container"
+              : "bg-error-container text-on-error-container"
           }`}
         >
           {feedback.msg}
@@ -209,10 +214,10 @@ export default function TrabalhadoresPage() {
             <button
               key={t.key}
               onClick={() => setScope(t.key as typeof scope)}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition ${
+              className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
                 scope === t.key
-                  ? "bg-slate-900 text-white"
-                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                  ? "bg-primary text-on-primary"
+                  : "bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
               }`}
             >
               {t.label}
@@ -221,96 +226,103 @@ export default function TrabalhadoresPage() {
         </div>
         <div className="flex gap-2">
           <div className="relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-on-surface-variant absolute left-3 top-2.5 pointer-events-none" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar nome ou telefone..."
-              className="pl-9 pr-3 py-2 rounded-lg border border-slate-300 bg-white text-xs w-52"
+              className="pl-9 pr-3 py-2 rounded-[10px] border border-outline-variant bg-surface-container-low text-[13px] text-on-surface placeholder:text-on-surface-variant/70 w-52 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
           </div>
           <select
             value={specialtyFilter}
             onChange={(e) => setSpecialtyFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+            className="rounded-[10px] border border-outline-variant bg-surface-container-low px-3 py-2 text-[13px] text-on-surface focus:border-primary focus:outline-none"
           >
             <option value="">Todas funções</option>
             {SPECIALTIES.map((s) => (
-              <option key={s} value={s}>{s}</option>
+              <option key={s} value={s}>
+                {s}
+              </option>
             ))}
           </select>
         </div>
       </div>
 
       {showForm && (
-        <form onSubmit={handleCreate} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Completo</label>
+        <form
+          onSubmit={handleCreate}
+          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+        >
+          <div className="grid sm:grid-cols-3 gap-3.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Nome Completo</span>
               <input
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">WhatsApp</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">WhatsApp</span>
               <input
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="11999990000"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputCls} tabular-nums`}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Função Principal</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Função Principal</span>
               <select
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               >
                 {SPECIALTIES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Cidade</span>
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Diária Base (R$)</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Diária Base (R$)</span>
               <input
                 type="number"
                 required
                 value={dailyRate}
                 onChange={(e) => setDailyRate(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputCls} tabular-nums`}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Chave PIX</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Chave PIX</span>
               <input
                 value={pixKey}
                 onChange={(e) => setPixKey(e.target.value)}
                 placeholder="Opcional"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
+            </label>
           </div>
 
-          <label className="flex items-center gap-2.5 bg-slate-50 border border-slate-200 rounded-lg p-3 text-sm text-slate-800 cursor-pointer">
+          <label className="flex items-center gap-2.5 bg-surface-container border border-outline-variant rounded-xl p-3 text-[13px] text-on-surface cursor-pointer">
             <input
               type="checkbox"
               checked={isPrivate}
               onChange={(e) => setIsPrivate(e.target.checked)}
-              className="w-4 h-4 accent-amber-500"
+              className="w-4 h-4 accent-primary"
             />
             <span>
               <strong>Cadastro privado</strong> — não aparecer para outras empresas do SaaS
@@ -318,13 +330,17 @@ export default function TrabalhadoresPage() {
           </label>
 
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-slate-600">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+            >
               Cancelar
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg"
+              className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium disabled:opacity-50 cursor-pointer"
             >
               {saving ? "Salvando..." : "Salvar Trabalhador"}
             </button>
@@ -333,133 +349,184 @@ export default function TrabalhadoresPage() {
       )}
 
       {workers.length === 0 ? (
-        <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
+        <div className="bg-surface-container-low rounded-[20px] border border-outline-variant p-8 text-center text-[14px] text-on-surface-variant">
           Nenhum trabalhador encontrado para os filtros selecionados.
         </div>
       ) : (
         <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
           {workers.map((w) => (
-            <div key={w.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-bold text-slate-900">{w.full_name}</h3>
-                  <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                    <Phone className="w-3 h-3" /> {w.phone}
-                  </p>
-                </div>
-                {w.is_marketplace_visible ? (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full">
-                    <Globe className="w-3 h-3" /> Público
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">
-                    <Lock className="w-3 h-3" /> Privado
-                  </span>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {w.specialties.map((s) => (
-                  <span key={s} className="text-[11px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded">
-                    {s}
-                  </span>
-                ))}
-                {w.has_own_tools && (
-                  <span className="text-[11px] font-medium bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
-                    Ferramentas próprias
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-100">
-                <span className="flex items-center gap-1 font-semibold">
-                  <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                  {w.rating_avg.toFixed(1)} • {w.punctuality_score.toFixed(0)}% pontual
-                </span>
-                <span className="font-bold text-slate-900">R$ {w.expected_daily_rate.toFixed(0)}/dia</span>
-              </div>
-
-              {!isSupervisor && (
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {!w.tenant_status ? (
-                    <button
-                      onClick={() => updateTenantStatus(w.id, { status: "APPROVED" }, `${w.full_name} adicionado à equipe!`)}
-                      className="w-full text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white py-2 rounded-lg"
-                    >
-                      Adicionar à Minha Equipe
-                    </button>
-                  ) : w.tenant_status === "BLOCKED" ? (
-                    <button
-                      onClick={() => updateTenantStatus(w.id, { status: "APPROVED" }, `${w.full_name} reativado na equipe!`)}
-                      className="w-full text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg flex items-center justify-center gap-1"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Desbloquear / Reativar
-                    </button>
+            <article
+              key={w.id}
+              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
+            >
+              <div className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-[14px] font-semibold text-on-surface truncate">
+                      {w.full_name}
+                    </h3>
+                    <p className="text-[12px] font-medium text-on-surface-variant flex items-center gap-1 mt-0.5 tabular-nums">
+                      <Phone className="w-3 h-3 shrink-0" /> {w.phone}
+                    </p>
+                  </div>
+                  {w.is_marketplace_visible ? (
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium bg-success-container text-on-success-container px-2.5 py-0.5 rounded-full shrink-0">
+                      <Globe className="w-3 h-3" /> Público
+                    </span>
                   ) : (
-                    <>
-                      <button
-                        onClick={() => openEdit(w)}
-                        className="flex-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 py-1.5 rounded-lg flex items-center justify-center gap-1"
-                      >
-                        <Pencil className="w-3.5 h-3.5" /> Editar
-                      </button>
+                    <span className="inline-flex items-center gap-1 text-[12px] font-medium bg-surface-container text-on-surface-variant px-2.5 py-0.5 rounded-full shrink-0">
+                      <Lock className="w-3 h-3" /> Privado
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1.5">
+                  {w.specialties.map((s) => (
+                    <span
+                      key={s}
+                      className="text-[11px] font-medium bg-surface-container border border-outline-variant text-on-surface px-2 py-0.5 rounded-md"
+                    >
+                      {s}
+                    </span>
+                  ))}
+                  {w.has_own_tools && (
+                    <span className="text-[11px] font-medium bg-secondary-container text-on-secondary-container px-2 py-0.5 rounded-md">
+                      Ferramentas próprias
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-3 border-t border-outline-variant">
+                <div className="flex items-center justify-between text-[12px] text-on-surface-variant tabular-nums">
+                  <span className="flex items-center gap-1 font-medium text-on-surface">
+                    <Star className="w-3.5 h-3.5 text-warning fill-warning" />
+                    {w.rating_avg.toFixed(1)} • {w.punctuality_score.toFixed(0)}% pontual
+                  </span>
+                  <span className="text-[13px] font-semibold text-on-surface">
+                    R$ {w.expected_daily_rate.toFixed(0)}/dia
+                  </span>
+                </div>
+
+                {!isSupervisor && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {!w.tenant_status ? (
                       <button
                         onClick={() =>
                           updateTenantStatus(
                             w.id,
-                            { status: "APPROVED", is_exclusive_private: w.is_marketplace_visible },
-                            w.is_marketplace_visible ? "Marcado como privado!" : "Liberado para marketplace!"
+                            { status: "APPROVED" },
+                            `${w.full_name} adicionado à equipe!`
                           )
                         }
-                        className="flex-1 text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-900 py-1.5 rounded-lg flex items-center justify-center gap-1"
+                        className="w-full text-[12px] font-medium bg-primary text-on-primary hover:opacity-95 py-2 rounded-[10px] cursor-pointer transition"
                       >
-                        {w.is_marketplace_visible ? <Lock className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
-                        {w.is_marketplace_visible ? "Privar" : "Publicar"}
+                        Adicionar à Minha Equipe
                       </button>
+                    ) : w.tenant_status === "BLOCKED" ? (
                       <button
                         onClick={() =>
-                          updateTenantStatus(w.id, { status: "BLOCKED" }, `${w.full_name} bloqueado nesta empresa.`)
+                          updateTenantStatus(
+                            w.id,
+                            { status: "APPROVED" },
+                            `${w.full_name} reativado na equipe!`
+                          )
                         }
-                        className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 px-2.5 py-1.5 rounded-lg"
-                        title="Bloquear trabalhador"
+                        className="w-full text-[12px] font-medium bg-success-container text-on-success-container hover:opacity-90 py-2 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer"
                       >
-                        <Ban className="w-3.5 h-3.5" />
+                        <RotateCcw className="w-3.5 h-3.5" /> Desbloquear / Reativar
                       </button>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => openEdit(w)}
+                          className="flex-1 text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Editar
+                        </button>
+                        <button
+                          onClick={() =>
+                            updateTenantStatus(
+                              w.id,
+                              {
+                                status: "APPROVED",
+                                is_exclusive_private: w.is_marketplace_visible,
+                              },
+                              w.is_marketplace_visible
+                                ? "Marcado como privado!"
+                                : "Liberado para marketplace!"
+                            )
+                          }
+                          className="flex-1 text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                          {w.is_marketplace_visible ? (
+                            <Lock className="w-3.5 h-3.5" />
+                          ) : (
+                            <Globe className="w-3.5 h-3.5" />
+                          )}
+                          {w.is_marketplace_visible ? "Privar" : "Publicar"}
+                        </button>
+                        <button
+                          onClick={() =>
+                            updateTenantStatus(
+                              w.id,
+                              { status: "BLOCKED" },
+                              `${w.full_name} bloqueado nesta empresa.`
+                            )
+                          }
+                          className="text-[12px] font-medium bg-error-container text-on-error-container hover:opacity-90 px-2.5 py-1.5 rounded-[10px] cursor-pointer"
+                          title="Bloquear trabalhador"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </article>
           ))}
         </div>
       )}
 
       {/* Edit Modal */}
       {editing && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleSaveEdit} className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h2 className="font-bold text-slate-900">Editar Trabalhador</h2>
-              <button type="button" onClick={() => setEditing(null)}>
-                <X className="w-5 h-5 text-slate-500" />
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4"
+          >
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
+              <h2 className="text-[18px] font-semibold text-on-surface">Editar Trabalhador</h2>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Nome Completo</label>
-              <input required value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1.5">Especialidades</label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Nome Completo</span>
+              <input
+                required
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                className={inputCls}
+              />
+            </label>
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[13px] font-medium text-on-surface">Especialidades</span>
               <div className="flex flex-wrap gap-1.5">
                 {SPECIALTIES.map((sp) => (
                   <button
                     key={sp}
                     type="button"
                     onClick={() => toggleEditSpec(sp)}
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${
+                    className={`text-[12px] font-medium px-2.5 py-1 rounded-full border cursor-pointer transition-colors ${
                       editSpecs.includes(sp)
-                        ? "bg-amber-500 border-amber-500 text-slate-950"
-                        : "bg-white border-slate-300 text-slate-600"
+                        ? "bg-primary border-primary text-on-primary"
+                        : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
                     }`}
                   >
                     {sp}
@@ -468,46 +535,91 @@ export default function TrabalhadoresPage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Cidade</label>
-                <input value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Bairro</label>
-                <input value={editNeighborhood} onChange={(e) => setEditNeighborhood(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Diária (R$)</label>
-                <input type="number" value={editRate} onChange={(e) => setEditRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Experiência (anos)</label>
-                <input type="number" value={editExp} onChange={(e) => setEditExp(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-              </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Cidade</span>
+                <input
+                  value={editCity}
+                  onChange={(e) => setEditCity(e.target.value)}
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Bairro</span>
+                <input
+                  value={editNeighborhood}
+                  onChange={(e) => setEditNeighborhood(e.target.value)}
+                  className={inputCls}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Diária (R$)</span>
+                <input
+                  type="number"
+                  value={editRate}
+                  onChange={(e) => setEditRate(e.target.value)}
+                  className={`${inputCls} tabular-nums`}
+                />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Experiência (anos)</span>
+                <input
+                  type="number"
+                  value={editExp}
+                  onChange={(e) => setEditExp(e.target.value)}
+                  className={`${inputCls} tabular-nums`}
+                />
+              </label>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Chave PIX</label>
-              <input value={editPix} onChange={(e) => setEditPix(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div className="space-y-2 text-sm">
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={editTools} onChange={(e) => setEditTools(e.target.checked)} />
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Chave PIX</span>
+              <input
+                value={editPix}
+                onChange={(e) => setEditPix(e.target.value)}
+                className={inputCls}
+              />
+            </label>
+            <div className="flex flex-col gap-2 text-[13px] text-on-surface">
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editTools}
+                  onChange={(e) => setEditTools(e.target.checked)}
+                  className="accent-primary w-4 h-4"
+                />
                 Possui ferramentas próprias
               </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={editAvailable} onChange={(e) => setEditAvailable(e.target.checked)} />
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editAvailable}
+                  onChange={(e) => setEditAvailable(e.target.checked)}
+                  className="accent-primary w-4 h-4"
+                />
                 Disponível para novas vagas
               </label>
-              <label className="flex items-center gap-2">
-                <input type="checkbox" checked={editVisible} onChange={(e) => setEditVisible(e.target.checked)} />
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editVisible}
+                  onChange={(e) => setEditVisible(e.target.checked)}
+                  className="accent-primary w-4 h-4"
+                />
                 Visível no marketplace para outras empresas
               </label>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditing(null)} className="px-4 py-2 text-sm text-slate-600">
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+              >
                 Cancelar
               </button>
-              <button type="submit" disabled={saving} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg">
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+              >
                 {saving ? "Salvando..." : "Salvar Alterações"}
               </button>
             </div>

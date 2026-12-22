@@ -170,31 +170,36 @@ export default function WhatsAppAdminPage() {
     });
   }
 
+  const inputCls =
+    "rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Conexão WhatsApp &amp; Simulador</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Conexão WhatsApp &amp; Simulador
+          </h1>
+          <p className="text-[14px] text-on-surface-variant">
             Conecte sua instância do <strong>whatsmeow-basileia</strong> (ou Meta Cloud API) e teste o fluxo completo no simulador.
           </p>
         </div>
         {!isSupervisor && (
           <button
             onClick={() => setShowNew(!showNew)}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium self-start sm:self-auto cursor-pointer transition"
           >
-            <Plus className="w-4 h-4" /> Nova Instância
+            <Plus className="w-[18px] h-[18px]" /> Nova Instância
           </button>
         )}
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-amber-50 border-amber-200 text-amber-900"
+              ? "bg-success-container text-on-success-container"
+              : "bg-warning-container text-on-warning-container"
           }`}
         >
           {feedback.msg}
@@ -202,73 +207,86 @@ export default function WhatsAppAdminPage() {
       )}
 
       {showNew && !isSupervisor && (
-        <form onSubmit={handleCreateInstance} className="bg-white rounded-xl border border-slate-200 p-5 grid sm:grid-cols-3 gap-3">
-          <input required placeholder="Nome (ex: WhatsApp Principal)" value={name} onChange={(e) => setName(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <select value={provider} onChange={(e) => setProvider(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        <form
+          onSubmit={handleCreateInstance}
+          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 grid sm:grid-cols-3 gap-3"
+        >
+          <input required placeholder="Nome (ex: WhatsApp Principal)" value={name} onChange={(e) => setName(e.target.value)} className={inputCls} />
+          <select value={provider} onChange={(e) => setProvider(e.target.value)} className={inputCls}>
             <option value="WHATSMEOW">WhatsMeow Basileia (UAZAPI)</option>
             <option value="META_CLOUD">Meta Cloud API (Oficial)</option>
             <option value="MOCK">Simulador Local (MOCK)</option>
           </select>
-          <input required placeholder="Instance Key / ID" value={instanceKey} onChange={(e) => setInstanceKey(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <input placeholder="Base URL (ex: http://localhost:8080)" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <input placeholder="API Token" value={apiToken} onChange={(e) => setApiToken(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <input placeholder="Webhook Secret (HMAC)" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-          <button type="submit" className="sm:col-span-3 bg-slate-900 text-white font-semibold py-2 rounded-lg text-sm">
+          <input required placeholder="Instance Key / ID" value={instanceKey} onChange={(e) => setInstanceKey(e.target.value)} className={inputCls} />
+          <input placeholder="Base URL (ex: http://localhost:8080)" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} className={inputCls} />
+          <input placeholder="API Token" value={apiToken} onChange={(e) => setApiToken(e.target.value)} className={inputCls} />
+          <input placeholder="Webhook Secret (HMAC)" value={webhookSecret} onChange={(e) => setWebhookSecret(e.target.value)} className={inputCls} />
+          <button
+            type="submit"
+            className="sm:col-span-3 bg-primary hover:opacity-95 text-on-primary font-medium py-2.5 rounded-[10px] text-[13px] cursor-pointer transition"
+          >
             Salvar Conexão
           </button>
         </form>
       )}
 
       {/* Instances list */}
-      {!isSupervisor && (
+      {!isSupervisor && instances.length > 0 && (
         <div className="grid md:grid-cols-2 gap-4">
           {instances.map((inst) => (
-            <div key={inst.id} className="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+            <article
+              key={inst.id}
+              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3"
+            >
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-bold text-slate-900 text-sm">{inst.name}</p>
-                  <p className="text-xs text-slate-500">
-                    {inst.provider} • key: <code>{inst.instance_key}</code>
+                <div className="min-w-0">
+                  <p className="font-semibold text-on-surface text-[14px]">{inst.name}</p>
+                  <p className="text-[12px] text-on-surface-variant">
+                    {inst.provider} • key: <code className="text-on-surface">{inst.instance_key}</code>
                   </p>
-                  <p className="text-[11px] text-slate-400 mt-1 break-all">
+                  <p className="text-[11px] text-on-surface-variant mt-1 break-all">
                     Webhook: <code>/api/webhooks/whatsapp/whatsmeow/{inst.instance_key}</code>
                   </p>
                 </div>
                 <span
-                  className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
+                  className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full shrink-0 ${
                     inst.status === "CONNECTED"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-amber-100 text-amber-800"
+                      ? "bg-success-container text-on-success-container"
+                      : "bg-warning-container text-on-warning-container"
                   }`}
                 >
                   {inst.status}
                 </span>
               </div>
-              <div className="flex gap-2 pt-2 border-t border-slate-100">
+              <div className="flex gap-2 pt-3 border-t border-outline-variant">
                 <button
                   onClick={() => handleTestInstance(inst.id)}
-                  className="flex-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 py-1.5 rounded-lg flex items-center justify-center gap-1"
+                  className="flex-1 text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-1.5 rounded-[10px] flex items-center justify-center gap-1 cursor-pointer transition-colors"
                 >
                   <PlugZap className="w-3.5 h-3.5" /> Testar Conexão
                 </button>
                 <button
                   onClick={() => handleDeleteInstance(inst.id)}
-                  className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                  className="text-[12px] font-medium bg-error-container hover:opacity-90 text-on-error-container px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Excluir
                 </button>
               </div>
-            </div>
+            </article>
           ))}
         </div>
       )}
 
       {/* Interactive WhatsApp Simulator */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="bg-emerald-700 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Smartphone className="w-5 h-5" />
-            <span className="font-bold text-sm">Simulador Interativo de WhatsApp</span>
+      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant overflow-hidden">
+        <div className="bg-surface-container border-b border-outline-variant px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-primary text-on-primary flex items-center justify-center shrink-0">
+              <Smartphone className="w-4 h-4" />
+            </div>
+            <span className="font-semibold text-[14px] text-on-surface">
+              Simulador Interativo de WhatsApp
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -279,7 +297,7 @@ export default function WhatsAppAdminPage() {
                 }
               }}
               value={simPhone}
-              className="rounded px-2 py-1 text-xs text-slate-900 bg-white font-semibold"
+              className="rounded-[10px] border border-outline-variant px-2.5 py-1.5 text-[12px] text-on-surface bg-surface-container-low font-medium focus:border-primary focus:outline-none"
             >
               <option value="5511999990001">João Pedreiro (5511999990001)</option>
               <option value="5511999990002">Lucas Servente (5511999990002)</option>
@@ -288,34 +306,41 @@ export default function WhatsAppAdminPage() {
             <input
               value={simPhone}
               onChange={(e) => setSimPhone(e.target.value)}
-              className="rounded px-2 py-1 text-xs text-slate-900 bg-white font-semibold w-36"
+              className="rounded-[10px] border border-outline-variant px-2.5 py-1.5 text-[12px] text-on-surface bg-surface-container-low font-medium tabular-nums w-36 focus:border-primary focus:outline-none"
             />
-            <button onClick={() => loadMessages(simPhone)} className="text-xs bg-emerald-900 px-2.5 py-1 rounded font-semibold">
+            <button
+              onClick={() => loadMessages(simPhone)}
+              className="text-[12px] bg-primary text-on-primary hover:opacity-95 px-3 py-1.5 rounded-[10px] font-medium cursor-pointer"
+            >
               Carregar
             </button>
-            <button onClick={resetSimulator} className="text-xs bg-amber-500 text-slate-950 px-2.5 py-1 rounded font-semibold flex items-center gap-1">
-              <RotateCcw className="w-3 h-3" /> Resetar Fluxo
+            <button
+              onClick={resetSimulator}
+              className="text-[12px] bg-surface-container-low border border-outline-variant hover:bg-surface-container-high text-on-surface px-2.5 py-1.5 rounded-[10px] font-medium flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Resetar Fluxo
             </button>
           </div>
         </div>
 
+        {/* Preserved WhatsApp chat thread canvas for realism */}
         <div className="h-80 overflow-y-auto p-4 bg-[#efeae2] space-y-2.5">
           {messages.length === 0 ? (
-            <p className="text-xs text-center text-slate-500 mt-10">
+            <p className="text-[13px] text-center text-on-surface-variant mt-10">
               Envie &quot;Oi&quot; para iniciar o cadastro via WhatsApp ou teste &quot;MENU&quot; / &quot;PONTO&quot; / &quot;1&quot;.
             </p>
           ) : (
             messages.map((m) => (
               <div
                 key={m.id}
-                className={`max-w-[78%] rounded-xl px-3.5 py-2 text-xs shadow-sm ${
+                className={`max-w-[78%] rounded-xl px-3.5 py-2 text-[13px] ${
                   m.direction === "INBOUND"
-                    ? "ml-auto bg-[#d9fdd3] text-slate-900"
-                    : "bg-white text-slate-900"
+                    ? "ml-auto bg-[#d9fdd3] text-on-surface"
+                    : "bg-surface-container-low border border-outline-variant/60 text-on-surface"
                 }`}
               >
                 <p className="whitespace-pre-wrap">{m.content}</p>
-                <p className="text-[10px] text-slate-400 text-right mt-1">
+                <p className="text-[10px] text-on-surface-variant text-right mt-1 tabular-nums">
                   {new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                 </p>
               </div>
@@ -323,14 +348,14 @@ export default function WhatsAppAdminPage() {
           )}
         </div>
 
-        <div className="p-3 bg-slate-50 border-t border-slate-200 space-y-2.5">
+        <div className="p-3.5 bg-surface-container border-t border-outline-variant flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-1.5 items-center">
             {["Oi", "MENU", "1", "2", "3", "PONTO", "VAGAS", "GANHOS", "CONFIRMAR", "CANCELAR"].map((cmd) => (
               <button
                 key={cmd}
                 type="button"
                 onClick={() => simulateText(cmd)}
-                className="text-xs bg-white border border-slate-300 hover:bg-slate-100 px-2.5 py-1 rounded-full font-medium"
+                className="text-[12px] bg-surface-container-low border border-outline-variant hover:bg-surface-container-high text-on-surface px-2.5 py-1 rounded-full font-medium cursor-pointer transition-colors"
               >
                 {cmd}
               </button>
@@ -338,28 +363,44 @@ export default function WhatsAppAdminPage() {
             <button
               type="button"
               onClick={simulateSelfie}
-              className="text-xs bg-slate-100 border border-slate-300 text-slate-700 hover:bg-slate-200 px-2.5 py-1 rounded-full font-semibold flex items-center gap-1"
+              className="text-[12px] bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container-high px-2.5 py-1 rounded-full font-medium flex items-center gap-1 cursor-pointer transition-colors"
             >
-              <Camera className="w-3 h-3" /> Selfie
+              <Camera className="w-3.5 h-3.5" /> Selfie
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 items-center text-xs bg-white border border-slate-200 rounded-lg p-2">
-            <span className="font-semibold text-slate-600">GPS:</span>
-            <input value={simLat} onChange={(e) => setSimLat(e.target.value)} className="border border-slate-300 rounded px-2 py-1 w-24" />
-            <input value={simLon} onChange={(e) => setSimLon(e.target.value)} className="border border-slate-300 rounded px-2 py-1 w-24" />
-            <button type="button" onClick={() => applySiteGps(false)} className="px-2 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded font-semibold">
+          <div className="flex flex-wrap gap-2 items-center text-[12px] bg-surface-container-low border border-outline-variant rounded-xl p-2.5">
+            <span className="font-semibold text-on-surface">GPS:</span>
+            <input
+              value={simLat}
+              onChange={(e) => setSimLat(e.target.value)}
+              className="border border-outline-variant bg-surface rounded-md px-2 py-1 w-24 text-on-surface tabular-nums"
+            />
+            <input
+              value={simLon}
+              onChange={(e) => setSimLon(e.target.value)}
+              className="border border-outline-variant bg-surface rounded-md px-2 py-1 w-24 text-on-surface tabular-nums"
+            />
+            <button
+              type="button"
+              onClick={() => applySiteGps(false)}
+              className="px-2.5 py-1 bg-success-container text-on-success-container rounded-md font-medium cursor-pointer"
+            >
               Na Obra
             </button>
-            <button type="button" onClick={() => applySiteGps(true)} className="px-2 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded font-semibold">
+            <button
+              type="button"
+              onClick={() => applySiteGps(true)}
+              className="px-2.5 py-1 bg-warning-container text-on-warning-container rounded-md font-medium cursor-pointer"
+            >
               Longe (Fora do Raio)
             </button>
             <button
               type="button"
               onClick={() => simulateLocation(simLat, simLon)}
-              className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded font-semibold flex items-center gap-1 ml-auto"
+              className="px-3 py-1 bg-primary hover:opacity-95 text-on-primary rounded-md font-medium flex items-center gap-1 ml-auto cursor-pointer"
             >
-              <MapPin className="w-3 h-3" /> Enviar GPS
+              <MapPin className="w-3.5 h-3.5" /> Enviar GPS
             </button>
           </div>
 
@@ -374,14 +415,17 @@ export default function WhatsAppAdminPage() {
               value={simText}
               onChange={(e) => setSimText(e.target.value)}
               placeholder="Digite uma mensagem simulando o trabalhador..."
-              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"
+              className="flex-1 rounded-[10px] border border-outline-variant px-3 py-2 text-[14px] bg-surface-container-low text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
             />
-            <button type="submit" className="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-lg text-sm font-semibold flex items-center gap-1.5">
+            <button
+              type="submit"
+              className="bg-primary hover:opacity-95 text-on-primary px-4 py-2 rounded-[10px] text-[13px] font-medium flex items-center gap-1.5 cursor-pointer"
+            >
               <Send className="w-4 h-4" /> Enviar
             </button>
           </form>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -39,6 +39,23 @@ interface MatchingDiagnostics {
   max_distance_km: number;
 }
 
+const JOB_STATUS_MAP: Record<string, { label: string; cls: string }> = {
+  OPEN: { label: "Aberto", cls: "bg-surface-container text-on-surface" },
+  DISPATCHING: { label: "Disparando", cls: "bg-warning-container text-on-warning-container" },
+  FILLED: { label: "Preenchido", cls: "bg-success-container text-on-success-container" },
+  IN_PROGRESS: { label: "Em Obra", cls: "bg-success-container text-on-success-container" },
+  COMPLETED: { label: "Concluído", cls: "bg-surface-container-high text-on-surface" },
+  CANCELLED: { label: "Cancelado", cls: "bg-error-container text-on-error-container" },
+};
+
+const ASSIGNMENT_STATUS_MAP: Record<string, { label: string; cls: string }> = {
+  IN_PROGRESS: { label: "Em Obra", cls: "text-success" },
+  CONFIRMED: { label: "Confirmado", cls: "text-on-surface" },
+  COMPLETED: { label: "Concluído", cls: "text-on-surface-variant" },
+  CANCELLED: { label: "Cancelado", cls: "text-error" },
+  WAITLIST: { label: "Lista Espera", cls: "text-warning" },
+};
+
 export default function ServicosPage() {
   const [jobs, setJobs] = useState<JobOrder[]>([]);
   const [sites, setSites] = useState<WorkSite[]>([]);
@@ -285,32 +302,36 @@ export default function ServicosPage() {
   });
 
   const reviewedAssignmentIds = new Set(reviews.map((r) => r.assignment_id));
+  const inputCls =
+    "w-full rounded-[10px] border border-outline-variant bg-surface px-3 py-2 text-[14px] text-on-surface placeholder:text-on-surface-variant/70 focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none";
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Serviços &amp; Matching via WhatsApp</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-[24px] font-semibold leading-[30px] tracking-[-0.4px] text-on-surface">
+            Serviços &amp; Matching via WhatsApp
+          </h1>
+          <p className="text-[14px] text-on-surface-variant">
             Descreva o serviço, dispare convites por onda no WhatsApp e gerencie alocações.
           </p>
         </div>
         {!isSupervisor && (
           <button
             onClick={() => setShowForm(!showForm)}
-            className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-4 py-2 rounded-lg flex items-center gap-2 self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 active:scale-[0.99] text-[13px] font-medium self-start sm:self-auto cursor-pointer transition"
           >
-            <Plus className="w-4 h-4" /> Abrir Serviço
+            <Plus className="w-[18px] h-[18px]" /> Abrir Serviço
           </button>
         )}
-      </div>
+      </header>
 
       {feedback && (
         <div
-          className={`rounded-lg px-4 py-2.5 text-sm font-medium border ${
+          className={`rounded-xl border border-outline-variant px-4 py-2.5 text-[14px] font-medium ${
             feedback.ok
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-amber-50 border-amber-200 text-amber-900"
+              ? "bg-success-container text-on-success-container"
+              : "bg-warning-container text-on-warning-container"
           }`}
         >
           {feedback.msg}
@@ -328,8 +349,10 @@ export default function ServicosPage() {
           <button
             key={t.k}
             onClick={() => setJobStatusFilter(t.k)}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-              jobStatusFilter === t.k ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"
+            className={`px-3.5 py-2 rounded-[10px] text-[13px] font-medium transition-colors cursor-pointer ${
+              jobStatusFilter === t.k
+                ? "bg-primary text-on-primary"
+                : "bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface"
             }`}
           >
             {t.l}
@@ -338,15 +361,18 @@ export default function ServicosPage() {
       </div>
 
       {showForm && (
-        <form onSubmit={handleCreateJob} className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 shadow-sm">
-          <div className="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Obra</label>
+        <form
+          onSubmit={handleCreateJob}
+          className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-4"
+        >
+          <div className="grid sm:grid-cols-3 gap-3.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Obra</span>
               <select
                 required
                 value={workSiteId}
                 onChange={(e) => setWorkSiteId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               >
                 {sites.filter((s) => s.is_active).map((s) => (
                   <option key={s.id} value={s.id}>
@@ -354,82 +380,82 @@ export default function ServicosPage() {
                   </option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Especialidade</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Especialidade</span>
               <select
                 value={specialty}
                 onChange={(e) => setSpecialty(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               >
                 {["PEDREIRO", "SERVENTE", "AZULEJISTA", "ELETRICISTA", "ENCANADOR", "PINTOR", "CARPINTEIRO", "ARMADOR"].map((sp) => (
                   <option key={sp} value={sp}>{sp}</option>
                 ))}
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Qtd. Vagas</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Qtd. Vagas</span>
               <input
                 type="number"
                 min={1}
                 required
                 value={vacancies}
                 onChange={(e) => setVacancies(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputCls} tabular-nums`}
               />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Título do Serviço</label>
+            </label>
+            <label className="sm:col-span-3 flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Título do Serviço</span>
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex: Levantar muro de 20m e chapiscar"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div className="sm:col-span-3">
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Descrição Detalhada</label>
+            </label>
+            <label className="sm:col-span-3 flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Descrição Detalhada</span>
               <textarea
                 required
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Data Início</label>
-              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Data Fim</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </div>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Data Início</span>
+              <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={`${inputCls} tabular-nums`} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Data Fim</span>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={`${inputCls} tabular-nums`} />
+            </label>
             <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Entrada</label>
-                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Saída</label>
-                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="w-full rounded-lg border border-slate-300 px-2 py-2 text-sm" />
-              </div>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Entrada</span>
+                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={`${inputCls} px-2 tabular-nums`} />
+              </label>
+              <label className="flex flex-col gap-1">
+                <span className="text-[13px] font-medium text-on-surface">Saída</span>
+                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={`${inputCls} px-2 tabular-nums`} />
+              </label>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Modelo de Pagamento</label>
-              <select value={payModel} onChange={(e) => setPayModel(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Modelo de Pagamento</span>
+              <select value={payModel} onChange={(e) => setPayModel(e.target.value)} className={inputCls}>
                 <option value="DAILY">Diária</option>
                 <option value="HOURLY">Por Hora</option>
                 <option value="FIXED">Valor Fechado</option>
               </select>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Valor (R$)</label>
-              <input type="number" required value={payRate} onChange={(e) => setPayRate(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Raio máx. Marketplace (km)</label>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Valor (R$)</span>
+              <input type="number" required value={payRate} onChange={(e) => setPayRate(e.target.value)} className={`${inputCls} tabular-nums`} />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Raio máx. Marketplace (km)</span>
               <input
                 type="number"
                 min={0}
@@ -437,28 +463,40 @@ export default function ServicosPage() {
                 value={maxDistanceKm}
                 onChange={(e) => setMaxDistanceKm(e.target.value)}
                 placeholder="0 = sem limite"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={`${inputCls} tabular-nums`}
               />
-              <p className="text-[10px] text-slate-500 mt-1">0 = sem limite • Equipe própria sempre elegível</p>
-            </div>
+              <span className="text-[11px] text-on-surface-variant">
+                0 = sem limite • Equipe própria sempre elegível
+              </span>
+            </label>
           </div>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={includeMarketplace} onChange={(e) => setIncludeMarketplace(e.target.checked)} />
+          <div className="flex flex-wrap gap-4 text-[13px] text-on-surface bg-surface-container border border-outline-variant rounded-xl px-4 py-3">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={includeMarketplace} onChange={(e) => setIncludeMarketplace(e.target.checked)} className="accent-primary w-4 h-4" />
               Incluir profissionais públicos do marketplace
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={providesLunch} onChange={(e) => setProvidesLunch(e.target.checked)} />
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={providesLunch} onChange={(e) => setProvidesLunch(e.target.checked)} className="accent-primary w-4 h-4" />
               Fornece almoço
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={providesTransport} onChange={(e) => setProvidesTransport(e.target.checked)} />
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input type="checkbox" checked={providesTransport} onChange={(e) => setProvidesTransport(e.target.checked)} className="accent-primary w-4 h-4" />
               Fornece vale-transporte
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-sm text-slate-600">Cancelar</button>
-            <button type="submit" disabled={saving} className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg">
+            <button
+              type="button"
+              onClick={() => setShowForm(false)}
+              className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+            >
               {saving ? "Criando..." : "Criar Serviço"}
             </button>
           </div>
@@ -467,75 +505,83 @@ export default function ServicosPage() {
 
       {/* Jobs list */}
       <div className="grid md:grid-cols-2 gap-4">
-        {filteredJobs.map((job) => (
-          <div key={job.id} className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="text-[11px] font-bold bg-amber-100 text-amber-900 px-2 py-0.5 rounded">
-                  {job.specialty}
-                </span>
-                <h3 className="font-bold text-slate-900 mt-1">{job.title}</h3>
-                <p className="text-xs text-slate-500">{job.work_site_name}</p>
+        {filteredJobs.map((job) => {
+          const st = JOB_STATUS_MAP[job.status] ?? {
+            label: job.status,
+            cls: "bg-surface-container text-on-surface-variant",
+          };
+          return (
+            <article
+              key={job.id}
+              className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col justify-between gap-3"
+            >
+              <div className="flex flex-col gap-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-medium bg-surface-container border border-outline-variant text-on-surface px-2 py-0.5 rounded-md">
+                      {job.specialty}
+                    </span>
+                    <h3 className="text-[16px] font-semibold text-on-surface mt-1.5">{job.title}</h3>
+                    <p className="text-[12px] font-medium text-on-surface-variant">{job.work_site_name}</p>
+                  </div>
+                  <span className={`text-[12px] font-medium px-2.5 py-0.5 rounded-full shrink-0 tabular-nums ${st.cls}`}>
+                    {job.vacancies_filled}/{job.vacancies_total} • {st.label}
+                  </span>
+                </div>
+                <p className="text-[14px] text-on-surface-variant">{job.description}</p>
+                <div className="text-[12px] font-medium text-on-surface-variant flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+                  <span>{job.start_date} a {job.end_date}</span>
+                  <span>{job.start_time.slice(0, 5)} – {job.end_time.slice(0, 5)}</span>
+                  <span className="font-semibold text-on-surface">R$ {job.pay_rate.toFixed(2)} ({job.pay_model})</span>
+                  <span>{job.max_distance_km > 0 ? `Raio mkt: ${job.max_distance_km} km` : "Sem limite km"}</span>
+                </div>
               </div>
-              <span
-                className={`text-xs font-bold px-2.5 py-1 rounded-full shrink-0 ${
-                  job.status === "CANCELLED"
-                    ? "bg-rose-100 text-rose-700"
-                    : job.status === "FILLED"
-                    ? "bg-emerald-100 text-emerald-700"
-                    : "bg-slate-100 text-slate-700"
-                }`}
-              >
-                {job.vacancies_filled}/{job.vacancies_total} • {job.status}
-              </span>
-            </div>
-            <p className="text-sm text-slate-600">{job.description}</p>
-            <div className="text-xs text-slate-500 flex flex-wrap gap-3">
-              <span>{job.start_date} a {job.end_date}</span>
-              <span>{job.start_time.slice(0, 5)} - {job.end_time.slice(0, 5)}</span>
-              <span className="font-bold text-slate-800">R$ {job.pay_rate.toFixed(2)} ({job.pay_model})</span>
-              <span>{job.max_distance_km > 0 ? `Raio mkt: ${job.max_distance_km} km` : "Sem limite km"}</span>
-            </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
-              <button
-                onClick={() => openMatching(job)}
-                className="flex-1 text-xs font-semibold border border-slate-300 hover:bg-slate-50 py-2 rounded-lg flex items-center justify-center gap-1.5"
-              >
-                <Users className="w-3.5 h-3.5" /> Candidatos &amp; Ofertas
-              </button>
-              {!isSupervisor && job.status !== "CANCELLED" && job.status !== "FILLED" && (
-                <>
-                  <button
-                    onClick={() => dispatchWave(job.id)}
-                    className="flex-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg flex items-center justify-center gap-1.5"
-                  >
-                    <Send className="w-3.5 h-3.5" /> Disparar Onda
-                  </button>
-                  <button
-                    onClick={() => cancelJob(job.id)}
-                    className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-2 rounded-lg"
-                    title="Cancelar serviço"
-                  >
-                    <Ban className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        ))}
+              <div className="flex flex-wrap gap-2 pt-3 border-t border-outline-variant">
+                <button
+                  onClick={() => openMatching(job)}
+                  className="flex-1 text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface py-2 px-3 rounded-[10px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Users className="w-3.5 h-3.5" /> Candidatos &amp; Ofertas
+                </button>
+                {!isSupervisor && job.status !== "CANCELLED" && job.status !== "FILLED" && (
+                  <>
+                    <button
+                      onClick={() => dispatchWave(job.id)}
+                      className="flex-1 text-[12px] font-medium bg-primary hover:opacity-95 text-on-primary py-2 px-3 rounded-[10px] flex items-center justify-center gap-1.5 cursor-pointer transition"
+                    >
+                      <Send className="w-3.5 h-3.5" /> Disparar Onda
+                    </button>
+                    <button
+                      onClick={() => cancelJob(job.id)}
+                      className="text-[12px] font-medium bg-error-container hover:opacity-90 text-on-error-container px-3 py-2 rounded-[10px] cursor-pointer"
+                      title="Cancelar serviço"
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+              </div>
+            </article>
+          );
+        })}
       </div>
 
       {/* Matching Modal */}
       {selectedJob && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
-            <div className="flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 flex flex-col gap-5">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
-                <h2 className="font-bold text-lg text-slate-900">{selectedJob.title}</h2>
-                <p className="text-xs text-slate-500">Candidatos elegíveis &amp; ofertas enviadas (Onda {selectedJob.current_wave})</p>
+                <h2 className="text-[18px] font-semibold text-on-surface">{selectedJob.title}</h2>
+                <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                  Candidatos elegíveis &amp; ofertas enviadas (Onda {selectedJob.current_wave})
+                </p>
               </div>
-              <button onClick={() => setSelectedJob(null)}>
-                <X className="w-5 h-5 text-slate-500" />
+              <button
+                onClick={() => setSelectedJob(null)}
+                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+              >
+                <X className="w-5 h-5" />
               </button>
             </div>
 
@@ -544,7 +590,7 @@ export default function ServicosPage() {
                 {candidates.length > 0 && (
                   <button
                     onClick={() => dispatchWave(selectedJob.id)}
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-2.5 px-3 rounded-lg flex items-center justify-center gap-2"
+                    className="flex-1 bg-primary hover:opacity-95 text-on-primary text-[13px] font-medium py-2.5 px-3 rounded-[10px] flex items-center justify-center gap-2 cursor-pointer transition"
                   >
                     <Send className="w-4 h-4" /> Disparar Próxima Onda WhatsApp
                   </button>
@@ -552,7 +598,7 @@ export default function ServicosPage() {
                 {diagnostics && diagnostics.too_far > 0 && (
                   <button
                     onClick={() => dispatchWave(selectedJob.id, true)}
-                    className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold py-2.5 px-3 rounded-lg flex items-center justify-center gap-2"
+                    className="flex-1 bg-warning-container hover:opacity-90 text-on-warning-container border border-outline-variant text-[13px] font-medium py-2.5 px-3 rounded-[10px] flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Send className="w-4 h-4" /> Disparar ignorando distância ({diagnostics.too_far})
                   </button>
@@ -561,14 +607,14 @@ export default function ServicosPage() {
             )}
 
             <div>
-              <h3 className="text-xs font-bold uppercase text-slate-400 mb-2">
+              <h3 className="text-[12px] font-medium text-on-surface-variant mb-2">
                 Elegíveis para próxima onda ({candidates.length})
               </h3>
               {candidates.length === 0 ? (
-                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 space-y-1.5">
+                <div className="rounded-xl border border-outline-variant bg-warning-container p-3.5 text-[13px] text-on-warning-container flex flex-col gap-1.5">
                   <p className="font-semibold">Nenhum candidato elegível encontrado para os critérios atuais.</p>
                   {diagnostics && (
-                    <ul className="text-xs space-y-0.5 list-disc pl-4">
+                    <ul className="text-[12px] space-y-0.5 list-disc pl-4">
                       {diagnostics.too_far > 0 && (
                         <li>
                           {diagnostics.too_far} profissional(is) do marketplace fora do raio de {diagnostics.max_distance_km} km
@@ -598,17 +644,22 @@ export default function ServicosPage() {
                   )}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                   {candidates.map((c) => (
-                    <div key={c.worker_id} className="flex items-center justify-between border border-slate-200 rounded-lg p-3 text-sm">
+                    <div
+                      key={c.worker_id}
+                      className="flex items-center justify-between border border-outline-variant bg-surface rounded-xl p-3 text-[14px]"
+                    >
                       <div>
-                        <p className="font-semibold text-slate-900">{c.full_name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-semibold text-on-surface">{c.full_name}</p>
+                        <p className="text-[12px] text-on-surface-variant tabular-nums">
                           {c.phone} • Score {c.match_score} • {c.is_internal_team ? "Equipe Própria" : "Marketplace"} •{" "}
                           {c.distance_km != null ? `${c.distance_km} km` : "Sem GPS"}
                         </p>
                       </div>
-                      <span className="text-xs font-bold text-amber-700">R$ {c.expected_daily_rate}/dia</span>
+                      <span className="text-[13px] font-semibold text-on-surface tabular-nums">
+                        R$ {c.expected_daily_rate}/dia
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -616,18 +667,24 @@ export default function ServicosPage() {
             </div>
 
             <div>
-              <h3 className="text-xs font-bold uppercase text-slate-400 mb-2">Ofertas Enviadas ({offers.length})</h3>
+              <h3 className="text-[12px] font-medium text-on-surface-variant mb-2">
+                Ofertas Enviadas ({offers.length})
+              </h3>
               {offers.length === 0 ? (
-                <p className="text-sm text-slate-500">Nenhuma oferta enviada ainda.</p>
+                <p className="text-[13px] text-on-surface-variant">Nenhuma oferta enviada ainda.</p>
               ) : (
-                <div className="space-y-2">
+                <div className="flex flex-col divide-y divide-outline-variant border border-outline-variant rounded-xl px-3">
                   {offers.map((o) => (
-                    <div key={o.id} className="flex items-center justify-between border border-slate-100 rounded-lg p-3 text-sm">
+                    <div key={o.id} className="flex items-center justify-between py-2.5 text-[14px]">
                       <div>
-                        <p className="font-semibold">{o.worker_name}</p>
-                        <p className="text-xs text-slate-500">Onda {o.wave_number} • {o.worker_phone}</p>
+                        <p className="font-semibold text-on-surface">{o.worker_name}</p>
+                        <p className="text-[12px] text-on-surface-variant tabular-nums">
+                          Onda {o.wave_number} • {o.worker_phone}
+                        </p>
                       </div>
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100">{o.status}</span>
+                      <span className="text-[12px] font-medium px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant">
+                        {o.status}
+                      </span>
                     </div>
                   ))}
                 </div>
@@ -638,32 +695,41 @@ export default function ServicosPage() {
       )}
 
       {/* Alocações + Chat Mediado + Concluir / Avaliar / Cancelar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-        <h2 className="font-bold text-slate-900">Trabalhadores Escalados &amp; Contato Mediado</h2>
+      <section className="bg-surface-container-low rounded-[20px] border border-outline-variant p-5 flex flex-col gap-3">
+        <h2 className="text-[18px] font-semibold text-on-surface">
+          Trabalhadores Escalados &amp; Contato Mediado
+        </h2>
         {assignments.length === 0 ? (
-          <p className="text-sm text-slate-500">Nenhuma alocação confirmada.</p>
+          <p className="text-[14px] text-on-surface-variant">Nenhuma alocação confirmada.</p>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-outline-variant">
             {assignments.map((a) => {
               const alreadyReviewed = reviewedAssignmentIds.has(a.id);
+              const ast = ASSIGNMENT_STATUS_MAP[a.status] ?? {
+                label: a.status,
+                cls: "text-on-surface-variant",
+              };
               return (
-                <div key={a.id} className="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <div
+                  key={a.id}
+                  className="py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 first:pt-1 last:pb-1"
+                >
                   <div>
-                    <p className="font-semibold text-sm text-slate-900">
-                      {a.worker_name} — <span className="text-slate-600">{a.job_title}</span>
+                    <p className="font-semibold text-[14px] text-on-surface">
+                      {a.worker_name} — <span className="text-on-surface-variant font-normal">{a.job_title}</span>
                     </p>
-                    <p className="text-xs text-slate-500">
-                      {a.work_site_name} •{" "}
-                      <span className="font-bold">{a.status}</span> • R$ {a.agreed_rate.toFixed(2)}
+                    <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                      {a.work_site_name} • <span className={`font-semibold ${ast.cls}`}>{ast.label}</span> • R${" "}
+                      {a.agreed_rate.toFixed(2)}
                       {a.day_before_confirmed_at && (
-                        <span className="ml-2 text-emerald-700 font-semibold">• Presença confirmada ✓</span>
+                        <span className="ml-2 text-success font-semibold">• Presença confirmada</span>
                       )}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       onClick={() => openChat(a)}
-                      className="text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg flex items-center gap-1"
+                      className="text-[12px] font-medium bg-primary hover:opacity-95 text-on-primary px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer transition"
                     >
                       <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
                     </button>
@@ -671,13 +737,13 @@ export default function ServicosPage() {
                       <>
                         <button
                           onClick={() => completeAssignment(a.id)}
-                          className="text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                          className="text-[12px] font-medium bg-success-container hover:opacity-90 text-on-success-container px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" /> Concluir
                         </button>
                         <button
                           onClick={() => cancelAssignment(a.id)}
-                          className="text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                          className="text-[12px] font-medium bg-error-container hover:opacity-90 text-on-error-container px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
                         >
                           <Ban className="w-3.5 h-3.5" /> Cancelar
                         </button>
@@ -686,14 +752,14 @@ export default function ServicosPage() {
                     {!alreadyReviewed && a.status !== "CANCELLED" && (
                       <button
                         onClick={() => setReviewAssign(a)}
-                        className="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 px-3 py-1.5 rounded-lg flex items-center gap-1"
+                        className="text-[12px] font-medium bg-surface-container border border-outline-variant hover:bg-surface-container-high text-on-surface px-3 py-1.5 rounded-[10px] flex items-center gap-1 cursor-pointer"
                       >
                         <Star className="w-3.5 h-3.5" /> Avaliar
                       </button>
                     )}
                     {alreadyReviewed && (
-                      <span className="text-[11px] font-semibold bg-amber-100 text-amber-900 px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1">
-                        <Star className="w-3 h-3 fill-amber-500 text-amber-500" /> Avaliado
+                      <span className="text-[12px] font-medium bg-warning-container text-on-warning-container px-2.5 py-1.5 rounded-[10px] inline-flex items-center gap-1">
+                        <Star className="w-3 h-3 fill-warning text-warning" /> Avaliado
                       </span>
                     )}
                   </div>
@@ -702,44 +768,52 @@ export default function ServicosPage() {
             })}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Chat Modal */}
       {chatAssignment && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <div className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-lg w-full p-5 flex flex-col gap-4">
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
-                <h3 className="font-bold text-slate-900">{chatAssignment.worker_name}</h3>
-                <p className="text-xs text-slate-500">{chatAssignment.job_title}</p>
+                <h3 className="text-[16px] font-semibold text-on-surface">{chatAssignment.worker_name}</h3>
+                <p className="text-[12px] text-on-surface-variant">{chatAssignment.job_title}</p>
               </div>
-              <div className="flex items-center gap-2">
-                <button onClick={refreshChat} className="p-1.5 hover:bg-slate-100 rounded-lg" title="Atualizar mensagens">
-                  <RefreshCw className="w-4 h-4 text-slate-500" />
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={refreshChat}
+                  className="p-1.5 hover:bg-surface-container rounded-md text-on-surface-variant cursor-pointer"
+                  title="Atualizar mensagens"
+                >
+                  <RefreshCw className="w-4 h-4" />
                 </button>
-                <button onClick={() => setChatAssignment(null)}>
+                <button
+                  onClick={() => setChatAssignment(null)}
+                  className="p-1.5 hover:bg-surface-container rounded-md text-on-surface-variant cursor-pointer"
+                >
                   <X className="w-5 h-5" />
                 </button>
               </div>
             </div>
-            <div className="h-64 overflow-y-auto space-y-2 bg-slate-50 p-3 rounded-lg">
+            <div className="h-64 overflow-y-auto space-y-2 bg-surface border border-outline-variant p-3 rounded-xl">
               {chatMessages.length === 0 ? (
-                <p className="text-xs text-center text-slate-400 mt-10">Nenhuma mensagem ainda.</p>
+                <p className="text-[13px] text-center text-on-surface-variant mt-10">Nenhuma mensagem ainda.</p>
               ) : (
                 chatMessages.map((m) => (
                   <div
                     key={m.id}
-                    className={`p-2.5 rounded-lg text-xs max-w-[85%] ${
+                    className={`p-2.5 rounded-xl text-[13px] max-w-[85%] ${
                       m.sender_role === "EMPLOYER"
-                        ? "ml-auto bg-amber-500 text-slate-950 font-medium"
+                        ? "ml-auto bg-primary text-on-primary"
                         : m.sender_role === "WORKER"
-                        ? "bg-white border border-slate-200 text-slate-800"
-                        : "mx-auto bg-slate-200 text-slate-700"
+                        ? "bg-surface-container-low border border-outline-variant text-on-surface"
+                        : "mx-auto bg-surface-container text-on-surface-variant"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{m.content}</p>
-                    <p className="text-[10px] opacity-60 mt-1">
-                      {m.sender_role} • {new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+                    <p className="text-[10px] opacity-70 mt-1 tabular-nums">
+                      {m.sender_role} •{" "}
+                      {new Date(m.created_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
                     </p>
                   </div>
                 ))
@@ -750,9 +824,12 @@ export default function ServicosPage() {
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
                 placeholder="Enviar recado no WhatsApp do trabalhador..."
-                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-              <button type="submit" className="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+              <button
+                type="submit"
+                className="bg-primary hover:opacity-95 text-on-primary px-4 py-2 rounded-[10px] text-[13px] font-medium cursor-pointer shrink-0"
+              >
                 Enviar
               </button>
             </form>
@@ -762,27 +839,38 @@ export default function ServicosPage() {
 
       {/* Review Modal */}
       {reviewAssign && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={submitReview} className="bg-white rounded-2xl max-w-md w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 z-50 bg-on-surface/35 flex items-center justify-center p-4">
+          <form
+            onSubmit={submitReview}
+            className="bg-surface-container-low border border-outline-variant rounded-[20px] max-w-md w-full p-5 flex flex-col gap-4"
+          >
+            <div className="flex items-center justify-between border-b border-outline-variant pb-3">
               <div>
-                <h3 className="font-bold text-slate-900">Avaliar {reviewAssign.worker_name}</h3>
-                <p className="text-xs text-slate-500">{reviewAssign.job_title}</p>
+                <h3 className="text-[16px] font-semibold text-on-surface">Avaliar {reviewAssign.worker_name}</h3>
+                <p className="text-[12px] text-on-surface-variant">{reviewAssign.job_title}</p>
               </div>
-              <button type="button" onClick={() => setReviewAssign(null)}>
+              <button
+                type="button"
+                onClick={() => setReviewAssign(null)}
+                className="p-1 rounded-md text-on-surface-variant hover:bg-surface-container cursor-pointer"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">Qualidade do Serviço (1 a 5)</label>
+              <label className="block text-[13px] font-medium text-on-surface mb-1.5">
+                Qualidade do Serviço (1 a 5)
+              </label>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setRating(n)}
-                    className={`w-9 h-9 rounded-lg font-bold text-sm border ${
-                      rating >= n ? "bg-amber-400 border-amber-500 text-slate-950" : "bg-white border-slate-200 text-slate-400"
+                    className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
+                      rating >= n
+                        ? "bg-primary border-primary text-on-primary"
+                        : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
                     }`}
                   >
                     {n}
@@ -791,15 +879,19 @@ export default function ServicosPage() {
               </div>
             </div>
             <div>
-              <label className="block text-xs font-semibold mb-1.5">Pontualidade (1 a 5)</label>
+              <label className="block text-[13px] font-medium text-on-surface mb-1.5">
+                Pontualidade (1 a 5)
+              </label>
               <div className="flex gap-2">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button
                     key={n}
                     type="button"
                     onClick={() => setPunctualityRating(n)}
-                    className={`w-9 h-9 rounded-lg font-bold text-sm border ${
-                      punctualityRating >= n ? "bg-emerald-500 border-emerald-600 text-white" : "bg-white border-slate-200 text-slate-400"
+                    className={`w-9 h-9 rounded-[10px] font-semibold text-[14px] border cursor-pointer transition-colors ${
+                      punctualityRating >= n
+                        ? "bg-success-container border-outline-variant text-on-success-container"
+                        : "bg-surface border-outline-variant text-on-surface-variant hover:bg-surface-container"
                     }`}
                   >
                     {n}
@@ -807,20 +899,27 @@ export default function ServicosPage() {
                 ))}
               </div>
             </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">Comentário (opcional)</label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[13px] font-medium text-on-surface">Comentário (opcional)</span>
               <textarea
                 rows={2}
                 value={reviewComment}
                 onChange={(e) => setReviewComment(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className={inputCls}
               />
-            </div>
+            </label>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReviewAssign(null)} className="px-4 py-2 text-sm text-slate-600">
+              <button
+                type="button"
+                onClick={() => setReviewAssign(null)}
+                className="px-4 py-2 rounded-[10px] bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high text-[13px] font-medium cursor-pointer"
+              >
                 Cancelar
               </button>
-              <button type="submit" className="bg-amber-500 text-slate-950 font-semibold text-sm px-5 py-2 rounded-lg">
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-[10px] bg-primary text-on-primary hover:opacity-95 text-[13px] font-medium cursor-pointer"
+              >
                 Salvar Avaliação
               </button>
             </div>

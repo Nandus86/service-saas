@@ -19,47 +19,60 @@ export default function WorkerGanhosPage() {
     .reduce((acc, s) => acc + s.total_amount, 0);
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3">
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
-          <p className="text-xs text-amber-800 font-semibold">A Receber</p>
-          <p className="text-xl font-black text-slate-900 mt-1">R$ {totalOpen.toFixed(2)}</p>
-        </div>
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-          <p className="text-xs text-emerald-800 font-semibold">Já Recebido</p>
-          <p className="text-xl font-black text-slate-900 mt-1">R$ {totalPaid.toFixed(2)}</p>
-        </div>
-      </div>
+    <div className="flex flex-col gap-4">
+      <section className="grid grid-cols-2 gap-3">
+        <article className="bg-surface-container-low border border-outline-variant rounded-2xl p-4">
+          <p className="text-[12px] font-medium text-on-surface-variant">A Receber</p>
+          <p className="text-[22px] font-semibold text-on-surface mt-1 tabular-nums">
+            R$ {totalOpen.toFixed(2)}
+          </p>
+        </article>
+        <article className="bg-success-container border border-outline-variant rounded-2xl p-4">
+          <p className="text-[12px] font-medium text-on-success-container">Já Recebido</p>
+          <p className="text-[22px] font-semibold text-on-success-container mt-1 tabular-nums">
+            R$ {totalPaid.toFixed(2)}
+          </p>
+        </article>
+      </section>
 
-      <h2 className="font-bold text-slate-900 text-sm">Histórico de Diárias</h2>
-      {summaries.length === 0 ? (
-        <p className="text-xs text-slate-500 bg-white rounded-xl border border-slate-200 p-4">
-          Nenhum dia trabalhado registrado ainda.
-        </p>
-      ) : (
-        <div className="space-y-2.5">
-          {summaries.map((s) => (
-            <div key={s.id} className="bg-white rounded-xl border border-slate-200 p-3.5 flex items-center justify-between">
-              <div>
-                <p className="font-bold text-sm text-slate-900">{s.work_site_name}</p>
-                <p className="text-xs text-slate-500">
-                  {s.work_date} • {Math.floor(s.worked_minutes / 60)}h{String(s.worked_minutes % 60).padStart(2, "0")} trabalhadas
-                </p>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-[13px] font-medium text-on-surface-variant px-1">
+          Histórico de Diárias
+        </h2>
+        {summaries.length === 0 ? (
+          <p className="text-[13px] text-on-surface-variant bg-surface-container-low rounded-[20px] border border-outline-variant p-4">
+            Nenhum dia trabalhado registrado ainda.
+          </p>
+        ) : (
+          <div className="bg-surface-container-low rounded-[20px] border border-outline-variant divide-y divide-outline-variant">
+            {summaries.map((s) => (
+              <div key={s.id} className="p-4 flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-semibold text-[14px] text-on-surface">{s.work_site_name}</p>
+                  <p className="text-[12px] font-medium text-on-surface-variant tabular-nums">
+                    {s.work_date} • {Math.floor(s.worked_minutes / 60)}h
+                    {String(s.worked_minutes % 60).padStart(2, "0")} trabalhadas
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="font-semibold text-[14px] text-on-surface tabular-nums">
+                    R$ {s.total_amount.toFixed(2)}
+                  </p>
+                  <span
+                    className={`inline-block mt-0.5 text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                      s.payment_status === "PAID"
+                        ? "bg-success-container text-on-success-container"
+                        : "bg-warning-container text-on-warning-container"
+                    }`}
+                  >
+                    {s.payment_status === "PAID" ? "Pago" : "Em aberto"}
+                  </span>
+                </div>
               </div>
-              <div className="text-right">
-                <p className="font-bold text-slate-900">R$ {s.total_amount.toFixed(2)}</p>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    s.payment_status === "PAID" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-800"
-                  }`}
-                >
-                  {s.payment_status}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
